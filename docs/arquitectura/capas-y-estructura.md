@@ -9,7 +9,7 @@ Para cumplir [RNF-06 — Arquitectura desacoplada y portable](../requisitos/no-f
 Es el cerebro de la aplicación. No incluye ni una sola cabecera de Qt (`QString`, `QObject`, etc.). Usa únicamente C++20 estándar (`std::string`, `std::vector`, `std::optional`, `int64_t`) y `sqlite3`.
 
 - **`domain/`**:
-  - Entidades: `User`, `Account`, `Category`, `Transaction`, `Budget`.
+  - Entidades: `User`, `Account`, `Category`, `Transaction`, `MonthlySpendingComparison`.
   - Validadores y reglas de negocio:
     - `RN-01`: saldo inicial opcional y cálculo exacto en `int64_t` (céntimos).
     - `RN-02`: lógica dual de traspasos (cuenta individual vs. vista global).
@@ -26,7 +26,7 @@ Es el cerebro de la aplicación. No incluye ni una sola cabecera de Qt (`QString
 Se encarga exclusivamente de pintar la ventana de Windows, capturar eventos del usuario y mostrar gráficos.
 
 - **`bridge/` (C++ con Qt):** `ViewModels` (`QObject`) y listas reactivas (`QAbstractListModel`) que traducen llamadas entre QML y `caronte_core`.
-- **`qml/` (Qt Quick):** pantallas redimensionables (`Dashboard`, `Cuentas`, `Movimientos`, `Categorías`, `Presupuestos`, `Estadísticas`, `Ajustes/Datos`) y tema **Claro / Oscuro** (`RUI-01`, `RUI-02`).
+- **`qml/` (Qt Quick):** pantallas redimensionables (`Dashboard`, `Cuentas`, `Movimientos`, `Categorías`, `Control Mensual`, `Estadísticas`, `Ajustes/Datos`) y tema **Claro / Oscuro** (`RUI-01`, `RUI-02`).
 
 ---
 
@@ -53,13 +53,13 @@ Caronte/
 │       ├── Main.qml
 │       ├── theme/               # Modo claro y modo oscuro (RUI-02)
 │       ├── components/          # Tarjetas, diálogos de confirmación, formularios
-│       └── pages/               # Dashboard, Cuentas, Movimientos, Presupuestos, Gráficos
+│       └── pages/               # Dashboard, Cuentas, Movimientos, Control Mensual, Gráficos
 └── tests/                       # Tests unitarios Catch2 contra caronte_core
     ├── CMakeLists.txt
     ├── test_saldos_rn01.cpp
     ├── test_traspasos_rn02.cpp
     ├── test_categorias_rn05.cpp
-    └── test_presupuestos.cpp
+    └── test_control_mensual.cpp
 ```
 
 ---

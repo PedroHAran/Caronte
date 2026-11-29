@@ -1,6 +1,6 @@
 [Índice Maestro](../README.md) › [Requisitos No Funcionales](./README.md) › **RNF-03**
 
-# RNF-03 — Acceso directo sin login en local
+# RNF-03 — Primer arranque con nombre de usuario y acceso directo sin login
 
 | Campo | Valor |
 | :--- | :--- |
@@ -8,17 +8,20 @@
 | **Área** | Requisitos No Funcionales |
 | **Fase** | Fase 1 (V1) |
 | **Prioridad** | Alta |
-| **Estado** | Aprobado (v1.0) |
+| **Estado** | Aprobado (v1.1) |
 
 ---
 
 ## Descripción
 
-En la versión 1.0 de uso local en Windows, la aplicación **no solicitará usuario, contraseña ni PIN** al abrirse, operando directamente bajo un perfil de usuario local creado automáticamente.
+En la versión 1.0 de uso local en Windows, **Caronte** no exige contraseña, PIN ni pantalla de inicio de sesión.
+
+Sin embargo, **la primera vez que se inicia la aplicación** (cuando la base de datos es nueva y aún no existe ningún usuario), Caronte solicitará el **nombre de la persona que va a usar la aplicación** (obligatorio, no vacío) y lo guardará en `users.name` ([RNF-05](./RNF-05.md)). En todos los arranques posteriores, al existir ya ese usuario, accederá directamente al panel principal sin volver a pedirlo.
 
 ## Criterios de verificación
 
-- [ ] Al abrir Caronte se accede directamente al panel principal sin pantallas de autenticación.
+- [ ] En una base de datos nueva, Caronte solicita un nombre de usuario no vacío antes de mostrar el panel principal.
+- [ ] En el segundo arranque y sucesivos, accede directamente al panel principal sin pedir nombre ni contraseña.
 
 ## Requisitos relacionados
 

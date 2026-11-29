@@ -8,10 +8,10 @@ Creación, edición, archivado y consulta de cuentas y saldos.
 
 | ID | Título | Prioridad | Estado |
 | :--- | :--- | :--- | :--- |
-| [RF-01](./RF-01.md) | Crear cuenta | Alta | Aprobado v1.0 |
-| [RF-02](./RF-02.md) | Editar cuenta | Media | Aprobado v1.0 |
+| [RF-01](./RF-01.md) | Crear cuenta | Alta | Aprobado v1.1 |
+| [RF-02](./RF-02.md) | Editar cuenta | Media | Aprobado v1.1 |
 | [RF-03](./RF-03.md) | Archivar y desarchivar cuentas | Alta | Aprobado v1.0 |
-| [RF-04](./RF-04.md) | Resumen de cuentas y patrimonio total | Alta | Aprobado v1.0 |
+| [RF-04](./RF-04.md) | Resumen de cuentas y patrimonio total opcional | Alta | Aprobado v1.1 |
 | [RF-05](./RF-05.md) | Detalle individual de cuenta | Alta | Aprobado v1.0 |
 
 ---

@@ -8,23 +8,23 @@
 | **Área** | Requisitos No Funcionales |
 | **Fase** | Fase 1 (base) -> Fase 3 |
 | **Prioridad** | Media |
-| **Estado** | Aprobado (v1.0) |
+| **Estado** | Aprobado (v1.1) |
 
 ---
 
 ## Descripción
 
-Aunque V1 es de usuario individual, la base de datos contemplará desde el inicio una entidad `USER` (con un usuario local por defecto en V1), campos de propiedad/autoría (`owner_user_id`, `created_by_user_id`) y el campo `currency` (`EUR` por defecto), permitiendo incorporar autenticación y cuentas compartidas sin migraciones destructivas.
+Aunque V1 es de usuario individual, la base de datos contemplará desde el inicio una entidad `USER` (creada en el primer arranque con el **nombre introducido por el usuario** según [RNF-03](./RNF-03.md)), campos de propiedad/autoría (`owner_user_id`, `created_by_user_id`) y el campo `currency` (`EUR` por defecto), permitiendo incorporar autenticación y cuentas compartidas en Fase 3 sin migraciones destructivas.
 
 ## Criterios de verificación
 
-- [ ] La tabla `users` existe desde la primera migración con el usuario local por defecto.
-- [ ] Cuentas, categorías, movimientos y presupuestos referencian a su propietario/creador.
+- [ ] La tabla `users` existe desde la primera migración y almacena el nombre introducido en el primer arranque.
+- [ ] Cuentas, categorías y movimientos referencian a su propietario/creador (`owner_user_id` / `created_by_user_id`).
 
 ## Requisitos relacionados
 
 - [P-04 — Preparada para el futuro desde el día 1](../principios/P-04.md)
-- [RNF-03 — Acceso directo sin login en local](./RNF-03.md)
+- [RNF-03 — Primer arranque con nombre de usuario y acceso directo sin login](./RNF-03.md)
 - [RNF-04 — Esquema preparado para sincronización Offline-First (Fase 2)](./RNF-04.md)
 
 ---

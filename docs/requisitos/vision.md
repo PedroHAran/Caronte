@@ -13,7 +13,7 @@
 - Cuentas múltiples con saldo inicial opcional y archivado seguro ([Cuentas](./funcionales/cuentas/README.md)).
 - Categorías neutras editables con 3 iniciales: Vivienda, Comida y Nómina ([Categorías](./funcionales/categorias/README.md)).
 - Ingresos, gastos y traspasos entre cuentas con regla dual cuenta/global ([Movimientos](./funcionales/movimientos/README.md), [RN-02](./reglas-negocio/RN-02.md)).
-- Presupuestos mensuales, panel con gráficos e importación/exportación y backups ([Presupuestos](./funcionales/presupuestos/README.md), [Gráficos](./funcionales/graficos/README.md), [Datos](./funcionales/datos/README.md)).
+- Control de gasto mensual frente a la media histórica, panel con gráficos e importación/exportación y backups ([Control Mensual](./funcionales/control-mensual/README.md), [Gráficos](./funcionales/graficos/README.md), [Datos](./funcionales/datos/README.md)).
 - Modo claro y modo oscuro ([RUI-02](./interfaz/RUI-02.md)).
 
 ### Fase 2 — Sincronización y Aplicación Móvil Nativa (Futuro)

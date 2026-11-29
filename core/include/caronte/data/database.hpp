@@ -1,5 +1,7 @@
 #pragma once
 
+#include "caronte/domain/entities.hpp"
+
 #include <sqlite3.h>
 
 #include <cstdint>
@@ -16,7 +18,6 @@ public:
 };
 
 // Wrapper RAII para sentencias preparadas de SQLite (sqlite3_stmt*).
-// Al salir de ambito llama automaticamente a sqlite3_finalize().
 class Statement {
 public:
     Statement(sqlite3* db, std::string_view sql);
@@ -32,9 +33,7 @@ public:
     void bind_int64(int index, std::int64_t value);
     void bind_null(int index);
 
-    // Devuelve true si hay una fila disponible (SQLITE_ROW), false si termino (SQLITE_DONE).
     [[nodiscard]] bool step();
-    // Avanza exactamente una fila y lanza DatabaseError si no hay resultado.
     void step_required();
     void execute();
 
@@ -50,8 +49,7 @@ private:
 
 class Database;
 
-// Guardia RAII de transacciones ACID (RNF-02):
-// Si no se llama a commit() antes de destruirse (por ejemplo ante una excepcion), ejecuta ROLLBACK automatico.
+// Guardia RAII de transacciones ACID (RNF-02).
 class TransactionGuard {
 public:
     explicit TransactionGuard(Database& db);
@@ -70,7 +68,6 @@ private:
 // Wrapper RAII de conexion SQLite 3 (sqlite3*).
 class Database {
 public:
-    // Acepta una ruta de archivo (ej. "caronte.db") o ":memory:" para tests unitarios.
     explicit Database(const std::string& path);
     ~Database();
 
@@ -83,16 +80,23 @@ public:
     [[nodiscard]] Statement prepare(std::string_view sql);
     [[nodiscard]] TransactionGuard begin_transaction();
 
-    // Crea el esquema v1 (5 tablas + indices), el usuario local por defecto
-    // y las 3 categorias iniciales (Vivienda, Comida, Nomina) si la BD es nueva.
+    // Crea el esquema v1 (4 tablas de dominio + schema_migrations + indices) y carga el usuario si ya existe.
     void initialize_schema();
 
+    // Indica si ya se registro el nombre de usuario en el primer arranque (RNF-03).
+    [[nodiscard]] bool has_initial_user() const noexcept { return !current_user_id_.empty(); }
+
+    // Registra el nombre del usuario en el primer arranque y crea las 3 categorias iniciales
+    // (Vivienda, Comida, Nomina) sin color ni icono fijo (RNF-03, RNF-05, RF-06).
+    User setup_initial_user(const std::string& name);
+
+    [[nodiscard]] std::optional<User> current_user();
     [[nodiscard]] sqlite3* raw() const noexcept { return db_; }
-    [[nodiscard]] const std::string& default_user_id() const noexcept { return default_user_id_; }
+    [[nodiscard]] const std::string& current_user_id() const;
 
 private:
     sqlite3* db_ = nullptr;
-    std::string default_user_id_;
+    std::string current_user_id_;
 };
 
 } // namespace caronte

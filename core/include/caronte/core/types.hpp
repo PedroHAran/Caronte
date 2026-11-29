@@ -17,10 +17,23 @@ enum class TransactionType {
     Transfer
 };
 
-enum class BudgetStatus {
-    Normal,   // < 80 %
-    Warning,  // >= 80 % y <= 100 %
-    Exceeded  // > 100 %
+// Estados visuales de gasto mensual frente a la media de meses anteriores (RF-17).
+enum class SpendingStatus {
+    NoBaseline, // Sin meses anteriores con gasto para comparar
+    Normal,     // < 80 % de la media historica
+    Warning,    // >= 80 % y <= 100 % de la media historica
+    Exceeded    // > 100 % de la media historica (alerta roja)
+};
+
+// Campos y sentidos de ordenacion para el historial de movimientos (RF-13).
+enum class TransactionSortField {
+    Date,
+    Amount
+};
+
+enum class SortDirection {
+    Desc,
+    Asc
 };
 
 [[nodiscard]] inline std::string to_sql_string(TransactionType type) {

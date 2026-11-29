@@ -3,9 +3,26 @@
 #include "caronte/core/uuid.hpp"
 
 #include <array>
+#include <cctype>
 #include <utility>
 
 namespace caronte {
+
+namespace {
+
+std::string trim_name(std::string_view sv) {
+    std::size_t start = 0;
+    while (start < sv.size() && std::isspace(static_cast<unsigned char>(sv[start]))) {
+        ++start;
+    }
+    std::size_t end = sv.size();
+    while (end > start && std::isspace(static_cast<unsigned char>(sv[end - 1]))) {
+        --end;
+    }
+    return std::string(sv.substr(start, end - start));
+}
+
+} // namespace
 
 // --- Statement ---
 
@@ -182,7 +199,7 @@ Database::~Database() {
 }
 
 Database::Database(Database&& other) noexcept
-    : db_(other.db_), default_user_id_(std::move(other.default_user_id_)) {
+    : db_(other.db_), current_user_id_(std::move(other.current_user_id_)) {
     other.db_ = nullptr;
 }
 
@@ -192,7 +209,7 @@ Database& Database::operator=(Database&& other) noexcept {
             sqlite3_close(db_);
         }
         db_ = other.db_;
-        default_user_id_ = std::move(other.default_user_id_);
+        current_user_id_ = std::move(other.current_user_id_);
         other.db_ = nullptr;
     }
     return *this;
@@ -221,6 +238,7 @@ TransactionGuard Database::begin_transaction() {
 void Database::initialize_schema() {
     auto tx = begin_transaction();
 
+    // 4 tablas de dominio (users, accounts sin type, categories, transactions) + schema_migrations (RNF-02, RNF-04, RNF-05)
     exec(R"SQL(
         CREATE TABLE IF NOT EXISTS schema_migrations (
             version     INTEGER PRIMARY KEY,
@@ -239,7 +257,6 @@ void Database::initialize_schema() {
             id                    TEXT PRIMARY KEY,
             owner_user_id         TEXT NOT NULL REFERENCES users(id),
             name                  TEXT NOT NULL,
-            type                  TEXT,
             currency              TEXT NOT NULL DEFAULT 'EUR',
             initial_balance_cents INTEGER NOT NULL DEFAULT 0,
             color                 TEXT,
@@ -287,91 +304,113 @@ void Database::initialize_schema() {
             )
         );
 
-        CREATE TABLE IF NOT EXISTS budgets (
-            id            TEXT PRIMARY KEY,
-            owner_user_id TEXT NOT NULL REFERENCES users(id),
-            category_id   TEXT REFERENCES categories(id),
-            month         TEXT NOT NULL,
-            limit_cents   INTEGER NOT NULL CHECK (limit_cents > 0),
-            sync_version  INTEGER NOT NULL DEFAULT 1,
-            created_at    TEXT NOT NULL,
-            updated_at    TEXT NOT NULL,
-            deleted_at    TEXT
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_tx_date       ON transactions(transaction_date)       WHERE deleted_at IS NULL;
-        CREATE INDEX IF NOT EXISTS idx_tx_account    ON transactions(account_id)             WHERE deleted_at IS NULL;
-        CREATE INDEX IF NOT EXISTS idx_tx_dest       ON transactions(destination_account_id) WHERE deleted_at IS NULL;
-        CREATE INDEX IF NOT EXISTS idx_tx_category   ON transactions(category_id)            WHERE deleted_at IS NULL;
-        CREATE INDEX IF NOT EXISTS idx_tx_type_date  ON transactions(type, transaction_date) WHERE deleted_at IS NULL;
-        CREATE INDEX IF NOT EXISTS idx_budgets_month ON budgets(month)                       WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_tx_date      ON transactions(transaction_date)       WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_tx_account   ON transactions(account_id)             WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_tx_dest      ON transactions(destination_account_id) WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_tx_category  ON transactions(category_id)            WHERE deleted_at IS NULL;
+        CREATE INDEX IF NOT EXISTS idx_tx_type_date ON transactions(type, transaction_date) WHERE deleted_at IS NULL;
     )SQL");
 
-    // Comprobar si es una base de datos recien creada (sin migracion v1 aplicada)
     bool migration_v1_exists = false;
     {
         auto stmt = prepare("SELECT 1 FROM schema_migrations WHERE version = 1;");
         migration_v1_exists = stmt.step();
     }
 
-    const std::string now = utc_now_iso8601();
-
     if (!migration_v1_exists) {
-        // Usuario local por defecto en V1 sin login (RNF-03, RNF-05)
-        default_user_id_ = generate_uuid_v4();
-        {
-            auto stmt = prepare(
-                "INSERT INTO users (id, name, email, created_at, updated_at) "
-                "VALUES (?1, ?2, NULL, ?3, ?4);"
-            );
-            stmt.bind_text(1, default_user_id_);
-            stmt.bind_text(2, "Usuario local");
-            stmt.bind_text(3, now);
-            stmt.bind_text(4, now);
-            stmt.execute();
-        }
+        auto stmt = prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?1);");
+        stmt.bind_text(1, utc_now_iso8601());
+        stmt.execute();
+    }
 
-        // Exactamente las 3 categorias iniciales neutras acordadas (RF-06, RN-05)
-        struct SeedCategory {
-            const char* name;
-            const char* color;
-            const char* icon;
-        };
-        const std::array<SeedCategory, 3> initial_categories{{
-            {"Vivienda", "#3B82F6", "home"},
-            {"Comida",   "#F59E0B", "utensils"},
-            {"Nómina",   "#10B981", "wallet"}
-        }};
-
-        for (const auto& cat : initial_categories) {
-            auto stmt = prepare(
-                "INSERT INTO categories (id, owner_user_id, name, color, icon, is_archived, sync_version, created_at, updated_at, deleted_at) "
-                "VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, ?6, ?7, NULL);"
-            );
-            stmt.bind_text(1, generate_uuid_v4());
-            stmt.bind_text(2, default_user_id_);
-            stmt.bind_text(3, cat.name);
-            stmt.bind_text(4, cat.color);
-            stmt.bind_text(5, cat.icon);
-            stmt.bind_text(6, now);
-            stmt.bind_text(7, now);
-            stmt.execute();
-        }
-
-        {
-            auto stmt = prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (1, ?1);");
-            stmt.bind_text(1, now);
-            stmt.execute();
-        }
-    } else {
+    // Cargar el usuario existente si ya se completo el primer arranque (RNF-03)
+    {
         auto stmt = prepare("SELECT id FROM users ORDER BY created_at ASC LIMIT 1;");
-        if (!stmt.step()) {
-            throw DatabaseError("Base de datos inconsistente: no existe ningun usuario local.");
+        if (stmt.step()) {
+            current_user_id_ = stmt.column_text(0);
+        } else {
+            current_user_id_.clear();
         }
-        default_user_id_ = stmt.column_text(0);
     }
 
     tx.commit();
+}
+
+User Database::setup_initial_user(const std::string& name) {
+    const std::string clean_name = trim_name(name);
+    if (clean_name.empty()) {
+        throw std::invalid_argument("El nombre de usuario inicial es obligatorio (RNF-03).");
+    }
+    if (has_initial_user()) {
+        throw DatabaseError("Ya existe un usuario inicial registrado en esta base de datos.");
+    }
+
+    auto tx = begin_transaction();
+    const std::string user_id = generate_uuid_v4();
+    const std::string now = utc_now_iso8601();
+
+    {
+        auto stmt = prepare(
+            "INSERT INTO users (id, name, email, created_at, updated_at) "
+            "VALUES (?1, ?2, NULL, ?3, ?4);"
+        );
+        stmt.bind_text(1, user_id);
+        stmt.bind_text(2, clean_name);
+        stmt.bind_text(3, now);
+        stmt.bind_text(4, now);
+        stmt.execute();
+    }
+
+    // Exactamente las 3 categorias iniciales neutras SIN color ni icono fijos (RF-06, RN-05)
+    const std::array<const char*, 3> initial_categories{"Vivienda", "Comida", "Nómina"};
+    for (const char* cat_name : initial_categories) {
+        auto stmt = prepare(
+            "INSERT INTO categories (id, owner_user_id, name, color, icon, is_archived, sync_version, created_at, updated_at, deleted_at) "
+            "VALUES (?1, ?2, ?3, NULL, NULL, 0, 1, ?4, ?5, NULL);"
+        );
+        stmt.bind_text(1, generate_uuid_v4());
+        stmt.bind_text(2, user_id);
+        stmt.bind_text(3, cat_name);
+        stmt.bind_text(4, now);
+        stmt.bind_text(5, now);
+        stmt.execute();
+    }
+
+    tx.commit();
+    current_user_id_ = user_id;
+
+    return User{
+        .id = user_id,
+        .name = clean_name,
+        .email = std::nullopt,
+        .created_at = now,
+        .updated_at = now
+    };
+}
+
+std::optional<User> Database::current_user() {
+    if (current_user_id_.empty()) {
+        return std::nullopt;
+    }
+    auto stmt = prepare("SELECT id, name, email, created_at, updated_at FROM users WHERE id = ?1;");
+    stmt.bind_text(1, current_user_id_);
+    if (!stmt.step()) {
+        return std::nullopt;
+    }
+    return User{
+        .id = stmt.column_text(0),
+        .name = stmt.column_text(1),
+        .email = stmt.column_optional_text(2),
+        .created_at = stmt.column_text(3),
+        .updated_at = stmt.column_text(4)
+    };
+}
+
+const std::string& Database::current_user_id() const {
+    if (current_user_id_.empty()) {
+        throw DatabaseError("Debe registrarse el nombre de usuario inicial antes de operar (RNF-03).");
+    }
+    return current_user_id_;
 }
 
 } // namespace caronte

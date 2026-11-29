@@ -2,7 +2,6 @@
 #include "caronte/core/time_utils.hpp"
 #include "caronte/core/uuid.hpp"
 
-#include <algorithm>
 #include <cctype>
 #include <string>
 #include <string_view>
@@ -31,7 +30,6 @@ std::string fold_spanish_lowercase(std::string_view input) {
         const unsigned char c = static_cast<unsigned char>(input[i]);
         if (c == 0xC3 && i + 1 < input.size()) {
             const unsigned char next = static_cast<unsigned char>(input[i + 1]);
-            // Letras mayusculas latinas con tilde/dieresis/enie: 0x80..0x9E -> +0x20
             if ((next >= 0x80 && next <= 0x96) || (next >= 0x98 && next <= 0x9E)) {
                 out.push_back(static_cast<char>(0xC3));
                 out.push_back(static_cast<char>(next + 0x20));
@@ -49,17 +47,16 @@ Account read_account_row(const Statement& stmt) {
     acc.id = stmt.column_text(0);
     acc.owner_user_id = stmt.column_text(1);
     acc.name = stmt.column_text(2);
-    acc.type = stmt.column_optional_text(3);
-    acc.currency = stmt.column_text(4);
-    acc.initial_balance_cents = stmt.column_int64(5);
-    acc.color = stmt.column_optional_text(6);
-    acc.icon = stmt.column_optional_text(7);
-    acc.notes = stmt.column_optional_text(8);
-    acc.is_archived = stmt.column_int64(9) != 0;
-    acc.sync_version = stmt.column_int64(10);
-    acc.created_at = stmt.column_text(11);
-    acc.updated_at = stmt.column_text(12);
-    acc.deleted_at = stmt.column_optional_text(13);
+    acc.currency = stmt.column_text(3);
+    acc.initial_balance_cents = stmt.column_int64(4);
+    acc.color = stmt.column_optional_text(5);
+    acc.icon = stmt.column_optional_text(6);
+    acc.notes = stmt.column_optional_text(7);
+    acc.is_archived = stmt.column_int64(8) != 0;
+    acc.sync_version = stmt.column_int64(9);
+    acc.created_at = stmt.column_text(10);
+    acc.updated_at = stmt.column_text(11);
+    acc.deleted_at = stmt.column_optional_text(12);
     return acc;
 }
 
@@ -97,18 +94,43 @@ Transaction read_transaction_row(const Statement& stmt) {
     return tx;
 }
 
-Budget read_budget_row(const Statement& stmt) {
-    Budget b;
-    b.id = stmt.column_text(0);
-    b.owner_user_id = stmt.column_text(1);
-    b.category_id = stmt.column_optional_text(2);
-    b.month = stmt.column_text(3);
-    b.limit_cents = stmt.column_int64(4);
-    b.sync_version = stmt.column_int64(5);
-    b.created_at = stmt.column_text(6);
-    b.updated_at = stmt.column_text(7);
-    b.deleted_at = stmt.column_optional_text(8);
-    return b;
+// Calcula estado visual y diferencias frente a la media historica (RF-16, RF-17).
+MonthlySpendingComparison build_spending_comparison(
+    const std::string& month,
+    const std::optional<std::string>& category_id,
+    const std::optional<std::string>& category_name,
+    Cents spent_cents,
+    std::int64_t historical_months_count,
+    Cents historical_total_cents
+) {
+    MonthlySpendingComparison comp;
+    comp.month = month;
+    comp.category_id = category_id;
+    comp.category_name = category_name;
+    comp.spent_cents = spent_cents;
+    comp.historical_months_count = historical_months_count;
+
+    if (historical_months_count <= 0 || historical_total_cents <= 0) {
+        comp.status = SpendingStatus::NoBaseline;
+        return comp;
+    }
+
+    // Division entera redondeada al centimo mas cercano (RN-06)
+    const Cents avg_cents = (historical_total_cents + historical_months_count / 2) / historical_months_count;
+    comp.historical_average_cents = avg_cents;
+    comp.difference_cents = spent_cents - avg_cents;
+    comp.percentage_of_average = (static_cast<double>(spent_cents) * 100.0) / static_cast<double>(avg_cents);
+
+    // 4 estados exactos (RF-17): > 100 % Exceeded, >= 80 % Warning, < 80 % Normal
+    if (spent_cents > avg_cents) {
+        comp.status = SpendingStatus::Exceeded;
+    } else if (spent_cents * 100 >= avg_cents * 80) {
+        comp.status = SpendingStatus::Warning;
+    } else {
+        comp.status = SpendingStatus::Normal;
+    }
+
+    return comp;
 }
 
 } // namespace
@@ -138,7 +160,7 @@ void CaronteRepository::validate_unique_account_name(
 Account CaronteRepository::create_account(const CreateAccountInput& input) {
     const std::string clean_name = trim(input.name);
     if (clean_name.empty()) {
-        throw DomainError("El nombre de la cuenta es obligatorio.");
+        throw DomainError("El nombre de la cuenta es obligatorio (RF-01).");
     }
     validate_unique_account_name(clean_name);
 
@@ -148,20 +170,19 @@ Account CaronteRepository::create_account(const CreateAccountInput& input) {
 
     auto stmt = db_.prepare(R"SQL(
         INSERT INTO accounts (
-            id, owner_user_id, name, type, currency, initial_balance_cents,
+            id, owner_user_id, name, currency, initial_balance_cents,
             color, icon, notes, is_archived, sync_version, created_at, updated_at, deleted_at
-        ) VALUES (?1, ?2, ?3, ?4, 'EUR', ?5, ?6, ?7, ?8, 0, 1, ?9, ?10, NULL);
+        ) VALUES (?1, ?2, ?3, 'EUR', ?4, ?5, ?6, ?7, 0, 1, ?8, ?9, NULL);
     )SQL");
     stmt.bind_text(1, id);
-    stmt.bind_text(2, db_.default_user_id());
+    stmt.bind_text(2, db_.current_user_id());
     stmt.bind_text(3, clean_name);
-    stmt.bind_optional_text(4, input.type);
-    stmt.bind_int64(5, initial_cents);
-    stmt.bind_optional_text(6, input.color);
-    stmt.bind_optional_text(7, input.icon);
-    stmt.bind_optional_text(8, input.notes);
+    stmt.bind_int64(4, initial_cents);
+    stmt.bind_optional_text(5, input.color);
+    stmt.bind_optional_text(6, input.icon);
+    stmt.bind_optional_text(7, input.notes);
+    stmt.bind_text(8, now);
     stmt.bind_text(9, now);
-    stmt.bind_text(10, now);
     stmt.execute();
 
     return *find_account_by_id(id);
@@ -175,7 +196,7 @@ Account CaronteRepository::update_account(const UpdateAccountInput& input) {
 
     const std::string clean_name = trim(input.name);
     if (clean_name.empty()) {
-        throw DomainError("El nombre de la cuenta es obligatorio.");
+        throw DomainError("El nombre de la cuenta es obligatorio (RF-02).");
     }
     if (!existing->is_archived) {
         validate_unique_account_name(clean_name, input.id);
@@ -185,23 +206,21 @@ Account CaronteRepository::update_account(const UpdateAccountInput& input) {
     auto stmt = db_.prepare(R"SQL(
         UPDATE accounts
         SET name = ?1,
-            type = ?2,
-            initial_balance_cents = ?3,
-            color = ?4,
-            icon = ?5,
-            notes = ?6,
+            initial_balance_cents = ?2,
+            color = ?3,
+            icon = ?4,
+            notes = ?5,
             sync_version = sync_version + 1,
-            updated_at = ?7
-        WHERE id = ?8 AND deleted_at IS NULL;
+            updated_at = ?6
+        WHERE id = ?7 AND deleted_at IS NULL;
     )SQL");
     stmt.bind_text(1, clean_name);
-    stmt.bind_optional_text(2, input.type);
-    stmt.bind_int64(3, input.initial_balance_cents);
-    stmt.bind_optional_text(4, input.color);
-    stmt.bind_optional_text(5, input.icon);
-    stmt.bind_optional_text(6, input.notes);
-    stmt.bind_text(7, now);
-    stmt.bind_text(8, input.id);
+    stmt.bind_int64(2, input.initial_balance_cents);
+    stmt.bind_optional_text(3, input.color);
+    stmt.bind_optional_text(4, input.icon);
+    stmt.bind_optional_text(5, input.notes);
+    stmt.bind_text(6, now);
+    stmt.bind_text(7, input.id);
     stmt.execute();
 
     return *find_account_by_id(input.id);
@@ -232,7 +251,7 @@ void CaronteRepository::set_account_archived(const std::string& account_id, bool
 
 std::optional<Account> CaronteRepository::find_account_by_id(const std::string& account_id) {
     auto stmt = db_.prepare(R"SQL(
-        SELECT id, owner_user_id, name, type, currency, initial_balance_cents,
+        SELECT id, owner_user_id, name, currency, initial_balance_cents,
                color, icon, notes, is_archived, sync_version, created_at, updated_at, deleted_at
         FROM accounts
         WHERE id = ?1 AND deleted_at IS NULL;
@@ -246,7 +265,7 @@ std::optional<Account> CaronteRepository::find_account_by_id(const std::string& 
 
 std::vector<Account> CaronteRepository::list_accounts(bool include_archived) {
     std::string sql = R"SQL(
-        SELECT id, owner_user_id, name, type, currency, initial_balance_cents,
+        SELECT id, owner_user_id, name, currency, initial_balance_cents,
                color, icon, notes, is_archived, sync_version, created_at, updated_at, deleted_at
         FROM accounts
         WHERE deleted_at IS NULL
@@ -352,9 +371,10 @@ AccountSummary CaronteRepository::get_account_summary(
     return summary;
 }
 
-Cents CaronteRepository::get_total_net_worth(bool include_archived) {
+Cents CaronteRepository::get_active_net_worth() {
+    // RF-04 y RN-04: suma exclusivamente cuentas activas (nunca cuentas archivadas)
     Cents total = 0;
-    for (const auto& acc : list_accounts(include_archived)) {
+    for (const auto& acc : list_accounts(false)) {
         total += get_account_balance(acc.id);
     }
     return total;
@@ -383,7 +403,7 @@ void CaronteRepository::validate_unique_category_name(
 Category CaronteRepository::create_category(const CreateCategoryInput& input) {
     const std::string clean_name = trim(input.name);
     if (clean_name.empty()) {
-        throw DomainError("El nombre de la categoria es obligatorio.");
+        throw DomainError("El nombre de la categoria es obligatorio (RF-07).");
     }
     validate_unique_category_name(clean_name);
 
@@ -396,7 +416,7 @@ Category CaronteRepository::create_category(const CreateCategoryInput& input) {
         ) VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, ?6, ?7, NULL);
     )SQL");
     stmt.bind_text(1, id);
-    stmt.bind_text(2, db_.default_user_id());
+    stmt.bind_text(2, db_.current_user_id());
     stmt.bind_text(3, clean_name);
     stmt.bind_optional_text(4, input.color);
     stmt.bind_optional_text(5, input.icon);
@@ -416,7 +436,7 @@ Category CaronteRepository::create_category(const CreateCategoryInput& input) {
 Category CaronteRepository::update_category(const UpdateCategoryInput& input) {
     const std::string clean_name = trim(input.name);
     if (clean_name.empty()) {
-        throw DomainError("El nombre de la categoria es obligatorio.");
+        throw DomainError("El nombre de la categoria es obligatorio (RF-07).");
     }
 
     auto find_stmt = db_.prepare(R"SQL(
@@ -487,13 +507,9 @@ void CaronteRepository::set_category_archived(const std::string& category_id, bo
     stmt.execute();
 }
 
-void CaronteRepository::delete_category(
-    const std::string& category_id,
-    const std::optional<std::string>& reassign_to_category_id
-) {
+void CaronteRepository::delete_category(const std::string& category_id) {
     auto tx = db_.begin_transaction();
 
-    // Comprobar que la categoria existe
     {
         auto check = db_.prepare("SELECT 1 FROM categories WHERE id = ?1 AND deleted_at IS NULL;");
         check.bind_text(1, category_id);
@@ -502,66 +518,29 @@ void CaronteRepository::delete_category(
         }
     }
 
-    // Contar movimientos activos que usan esta categoria (RN-05)
-    std::int64_t tx_count = 0;
-    {
-        auto count_stmt = db_.prepare(
-            "SELECT COUNT(*) FROM transactions WHERE category_id = ?1 AND deleted_at IS NULL;"
-        );
-        count_stmt.bind_text(1, category_id);
-        count_stmt.step_required();
-        tx_count = count_stmt.column_int64(0);
-    }
-
     const std::string now = utc_now_iso8601();
 
-    if (tx_count > 0) {
-        if (!reassign_to_category_id.has_value()) {
-            throw DomainError(
-                "No se puede eliminar la categoria porque tiene movimientos asociados. "
-                "Reasigna sus movimientos a otra categoria o archivala (RN-05)."
-            );
-        }
-        if (*reassign_to_category_id == category_id) {
-            throw DomainError("La categoria de reasignacion debe ser distinta a la eliminada.");
-        }
-
-        auto target_check = db_.prepare(
-            "SELECT 1 FROM categories WHERE id = ?1 AND deleted_at IS NULL AND is_archived = 0;"
-        );
-        target_check.bind_text(1, *reassign_to_category_id);
-        if (!target_check.step()) {
-            throw DomainError("La categoria de destino para reasignar no existe o esta archivada.");
-        }
-
-        auto reassign_stmt = db_.prepare(R"SQL(
-            UPDATE transactions
-            SET category_id = ?1,
-                sync_version = sync_version + 1,
-                updated_at = ?2
-            WHERE category_id = ?3 AND deleted_at IS NULL;
-        )SQL");
-        reassign_stmt.bind_text(1, *reassign_to_category_id);
-        reassign_stmt.bind_text(2, now);
-        reassign_stmt.bind_text(3, category_id);
-        reassign_stmt.execute();
-    }
-
-    // Borrado logico de presupuestos asociados a la categoria eliminada y de la propia categoria
+    // RN-05 / RF-07: todos los movimientos permanecen intactos y pasan a "sin categoria" (category_id = NULL)
     {
-        auto del_budgets = db_.prepare(R"SQL(
-            UPDATE budgets
-            SET deleted_at = ?1, sync_version = sync_version + 1, updated_at = ?1
+        auto clear_stmt = db_.prepare(R"SQL(
+            UPDATE transactions
+            SET category_id = NULL,
+                sync_version = sync_version + 1,
+                updated_at = ?1
             WHERE category_id = ?2 AND deleted_at IS NULL;
         )SQL");
-        del_budgets.bind_text(1, now);
-        del_budgets.bind_text(2, category_id);
-        del_budgets.execute();
+        clear_stmt.bind_text(1, now);
+        clear_stmt.bind_text(2, category_id);
+        clear_stmt.execute();
     }
+
+    // Borrado logico de la categoria (RNF-04)
     {
         auto del_cat = db_.prepare(R"SQL(
             UPDATE categories
-            SET deleted_at = ?1, sync_version = sync_version + 1, updated_at = ?1
+            SET deleted_at = ?1,
+                sync_version = sync_version + 1,
+                updated_at = ?1
             WHERE id = ?2 AND deleted_at IS NULL;
         )SQL");
         del_cat.bind_text(1, now);
@@ -638,6 +617,7 @@ void CaronteRepository::validate_transaction_fields(
         }
     }
 
+    // Categoria siempre opcional en todos los tipos de movimiento (RF-09, RF-10, RN-05)
     if (category_id.has_value() && !category_id->empty()) {
         auto cat_check = db_.prepare("SELECT 1 FROM categories WHERE id = ?1 AND deleted_at IS NULL;");
         cat_check.bind_text(1, *category_id);
@@ -668,7 +648,7 @@ Transaction CaronteRepository::create_transaction(const CreateTransactionInput& 
         ) VALUES (?1, ?2, ?3, ?4, 'EUR', ?5, ?6, ?7, ?8, ?9, 1, ?10, ?11, NULL);
     )SQL");
     stmt.bind_text(1, id);
-    stmt.bind_text(2, db_.default_user_id());
+    stmt.bind_text(2, db_.current_user_id());
     stmt.bind_text(3, to_sql_string(input.type));
     stmt.bind_int64(4, input.amount_cents);
     stmt.bind_text(5, input.account_id);
@@ -760,6 +740,7 @@ std::optional<Transaction> CaronteRepository::find_transaction_by_id(const std::
 }
 
 std::vector<Transaction> CaronteRepository::list_transactions(const TransactionFilter& filter) {
+    // RF-13: filtros combinables (multiples cuentas, multiples categorias, fechas, tipo, texto y ordenacion)
     std::string sql = R"SQL(
         SELECT t.id, t.created_by_user_id, t.type, t.amount_cents, t.currency,
                t.account_id, t.destination_account_id, t.category_id,
@@ -789,16 +770,27 @@ std::vector<Transaction> CaronteRepository::list_transactions(const TransactionF
         sql += " AND t.transaction_date <= ?" + std::to_string(idx);
         params.push_back({idx, *filter.to_date});
     }
-    if (filter.account_id.has_value()) {
-        const int idx = next_idx++;
-        sql += " AND (t.account_id = ?" + std::to_string(idx) +
-               " OR t.destination_account_id = ?" + std::to_string(idx) + ")";
-        params.push_back({idx, *filter.account_id});
+    if (!filter.account_ids.empty()) {
+        std::string placeholders;
+        for (std::size_t i = 0; i < filter.account_ids.size(); ++i) {
+            const int idx = next_idx++;
+            if (i > 0) placeholders += ", ";
+            placeholders += "?" + std::to_string(idx);
+            params.push_back({idx, filter.account_ids[i]});
+        }
+        sql += " AND (t.account_id IN (" + placeholders + ") OR t.destination_account_id IN (" + placeholders + "))";
     }
-    if (filter.category_id.has_value()) {
-        const int idx = next_idx++;
-        sql += " AND t.category_id = ?" + std::to_string(idx);
-        params.push_back({idx, *filter.category_id});
+    if (filter.only_uncategorized) {
+        sql += " AND t.category_id IS NULL";
+    } else if (!filter.category_ids.empty()) {
+        std::string placeholders;
+        for (std::size_t i = 0; i < filter.category_ids.size(); ++i) {
+            const int idx = next_idx++;
+            if (i > 0) placeholders += ", ";
+            placeholders += "?" + std::to_string(idx);
+            params.push_back({idx, filter.category_ids[i]});
+        }
+        sql += " AND t.category_id IN (" + placeholders + ")";
     }
     if (filter.type.has_value()) {
         const int idx = next_idx++;
@@ -811,7 +803,12 @@ std::vector<Transaction> CaronteRepository::list_transactions(const TransactionF
         params.push_back({idx, *filter.search_text});
     }
 
-    sql += " ORDER BY t.transaction_date DESC, t.created_at DESC;";
+    const std::string dir = (filter.sort_direction == SortDirection::Asc) ? "ASC" : "DESC";
+    if (filter.sort_by == TransactionSortField::Amount) {
+        sql += " ORDER BY t.amount_cents " + dir + ", t.transaction_date DESC, t.created_at DESC;";
+    } else {
+        sql += " ORDER BY t.transaction_date " + dir + ", t.created_at " + dir + ";";
+    }
 
     auto stmt = db_.prepare(sql);
     for (const auto& p : params) {
@@ -826,96 +823,8 @@ std::vector<Transaction> CaronteRepository::list_transactions(const TransactionF
 }
 
 // ============================================================
-// PRESUPUESTOS Y RESUMENES MENSUALES (RF-15..RF-18, RN-02)
+// CONTROL MENSUAL Y MEDIA HISTORICA (RF-15..RF-18, RN-02)
 // ============================================================
-
-Budget CaronteRepository::upsert_budget(const UpsertBudgetInput& input) {
-    if (!is_valid_iso_month(input.month)) {
-        throw DomainError("El mes del presupuesto debe tener formato YYYY-MM.");
-    }
-    if (input.limit_cents <= 0) {
-        throw DomainError("El limite del presupuesto debe ser mayor que cero.");
-    }
-    if (input.category_id.has_value()) {
-        auto cat_check = db_.prepare("SELECT 1 FROM categories WHERE id = ?1 AND deleted_at IS NULL;");
-        cat_check.bind_text(1, *input.category_id);
-        if (!cat_check.step()) {
-            throw DomainError("La categoria del presupuesto no existe.");
-        }
-    }
-
-    const std::string now = utc_now_iso8601();
-
-    // Comprobar si ya existe un presupuesto activo para ese (mes, categoria/global)
-    std::optional<std::string> existing_id;
-    if (input.category_id.has_value()) {
-        auto find = db_.prepare(
-            "SELECT id FROM budgets WHERE month = ?1 AND category_id = ?2 AND deleted_at IS NULL;"
-        );
-        find.bind_text(1, input.month);
-        find.bind_text(2, *input.category_id);
-        if (find.step()) existing_id = find.column_text(0);
-    } else {
-        auto find = db_.prepare(
-            "SELECT id FROM budgets WHERE month = ?1 AND category_id IS NULL AND deleted_at IS NULL;"
-        );
-        find.bind_text(1, input.month);
-        if (find.step()) existing_id = find.column_text(0);
-    }
-
-    std::string target_id;
-    if (existing_id.has_value()) {
-        target_id = *existing_id;
-        auto upd = db_.prepare(R"SQL(
-            UPDATE budgets
-            SET limit_cents = ?1,
-                sync_version = sync_version + 1,
-                updated_at = ?2
-            WHERE id = ?3;
-        )SQL");
-        upd.bind_int64(1, input.limit_cents);
-        upd.bind_text(2, now);
-        upd.bind_text(3, target_id);
-        upd.execute();
-    } else {
-        target_id = generate_uuid_v4();
-        auto ins = db_.prepare(R"SQL(
-            INSERT INTO budgets (
-                id, owner_user_id, category_id, month, limit_cents, sync_version, created_at, updated_at, deleted_at
-            ) VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6, ?7, NULL);
-        )SQL");
-        ins.bind_text(1, target_id);
-        ins.bind_text(2, db_.default_user_id());
-        ins.bind_optional_text(3, input.category_id);
-        ins.bind_text(4, input.month);
-        ins.bind_int64(5, input.limit_cents);
-        ins.bind_text(6, now);
-        ins.bind_text(7, now);
-        ins.execute();
-    }
-
-    auto read = db_.prepare(R"SQL(
-        SELECT id, owner_user_id, category_id, month, limit_cents, sync_version, created_at, updated_at, deleted_at
-        FROM budgets WHERE id = ?1;
-    )SQL");
-    read.bind_text(1, target_id);
-    read.step_required();
-    return read_budget_row(read);
-}
-
-void CaronteRepository::delete_budget(const std::string& budget_id) {
-    const std::string now = utc_now_iso8601();
-    auto stmt = db_.prepare(R"SQL(
-        UPDATE budgets
-        SET deleted_at = ?1,
-            sync_version = sync_version + 1,
-            updated_at = ?1
-        WHERE id = ?2 AND deleted_at IS NULL;
-    )SQL");
-    stmt.bind_text(1, now);
-    stmt.bind_text(2, budget_id);
-    stmt.execute();
-}
 
 MonthlyGlobalSummary CaronteRepository::get_monthly_global_summary(const std::string& month) {
     if (!is_valid_iso_month(month)) {
@@ -923,7 +832,7 @@ MonthlyGlobalSummary CaronteRepository::get_monthly_global_summary(const std::st
     }
 
     const std::string start_date = month + "-01";
-    const std::string end_date = month + "-31"; // Seguro en formato ISO YYYY-MM-DD
+    const std::string end_date = month + "-31";
 
     // RN-02: en vista global, los traspasos (TRANSFER) NO cuentan ni como ingreso ni como gasto
     auto stmt = db_.prepare(R"SQL(
@@ -947,7 +856,7 @@ MonthlyGlobalSummary CaronteRepository::get_monthly_global_summary(const std::st
     return summary;
 }
 
-std::vector<BudgetProgress> CaronteRepository::get_monthly_budget_progress(const std::string& month) {
+std::vector<MonthlySpendingComparison> CaronteRepository::get_monthly_spending_comparisons(const std::string& month) {
     if (!is_valid_iso_month(month)) {
         throw DomainError("El mes debe tener formato YYYY-MM.");
     }
@@ -955,27 +864,56 @@ std::vector<BudgetProgress> CaronteRepository::get_monthly_budget_progress(const
     const std::string start_date = month + "-01";
     const std::string end_date = month + "-31";
 
-    auto stmt = db_.prepare(R"SQL(
-        SELECT b.id, b.owner_user_id, b.category_id, b.month, b.limit_cents,
-               b.sync_version, b.created_at, b.updated_at, b.deleted_at,
-               c.name AS category_name
-        FROM budgets b
-        LEFT JOIN categories c ON c.id = b.category_id
-        WHERE b.deleted_at IS NULL
-          AND b.month = ?1
-        ORDER BY b.category_id IS NOT NULL ASC, c.name COLLATE NOCASE ASC;
-    )SQL");
-    stmt.bind_text(1, month);
+    std::vector<MonthlySpendingComparison> results;
 
-    std::vector<BudgetProgress> progress_list;
-    while (stmt.step()) {
-        BudgetProgress item;
-        item.budget = read_budget_row(stmt);
-        item.category_name = stmt.column_optional_text(9);
+    // 1. Comparativa GLOBAL del mes (RF-15, RF-16, RF-17)
+    Cents global_spent = 0;
+    {
+        auto stmt = db_.prepare(R"SQL(
+            SELECT COALESCE(SUM(amount_cents), 0)
+            FROM transactions
+            WHERE deleted_at IS NULL
+              AND type = 'EXPENSE'
+              AND transaction_date >= ?1
+              AND transaction_date <= ?2;
+        )SQL");
+        stmt.bind_text(1, start_date);
+        stmt.bind_text(2, end_date);
+        stmt.step_required();
+        global_spent = stmt.column_int64(0);
+    }
 
-        // Sumar unicamente movimientos de tipo EXPENSE (RF-15, RN-02, RN-05)
-        if (item.budget.category_id.has_value()) {
-            auto spent_stmt = db_.prepare(R"SQL(
+    std::int64_t global_hist_months = 0;
+    Cents global_hist_total = 0;
+    {
+        // Media solo sobre meses anteriores con gasto real > 0 (RF-16)
+        auto stmt = db_.prepare(R"SQL(
+            SELECT COUNT(*), COALESCE(SUM(month_total), 0)
+            FROM (
+                SELECT substr(transaction_date, 1, 7) AS ym, SUM(amount_cents) AS month_total
+                FROM transactions
+                WHERE deleted_at IS NULL
+                  AND type = 'EXPENSE'
+                  AND substr(transaction_date, 1, 7) < ?1
+                GROUP BY ym
+                HAVING month_total > 0
+            );
+        )SQL");
+        stmt.bind_text(1, month);
+        stmt.step_required();
+        global_hist_months = stmt.column_int64(0);
+        global_hist_total = stmt.column_int64(1);
+    }
+
+    results.push_back(build_spending_comparison(
+        month, std::nullopt, std::nullopt, global_spent, global_hist_months, global_hist_total
+    ));
+
+    // 2. Comparativa por cada CATEGORIA activa (RF-15, RF-16, RF-17)
+    for (const auto& cat : list_categories(false)) {
+        Cents cat_spent = 0;
+        {
+            auto stmt = db_.prepare(R"SQL(
                 SELECT COALESCE(SUM(amount_cents), 0)
                 FROM transactions
                 WHERE deleted_at IS NULL
@@ -984,43 +922,43 @@ std::vector<BudgetProgress> CaronteRepository::get_monthly_budget_progress(const
                   AND transaction_date >= ?2
                   AND transaction_date <= ?3;
             )SQL");
-            spent_stmt.bind_text(1, *item.budget.category_id);
-            spent_stmt.bind_text(2, start_date);
-            spent_stmt.bind_text(3, end_date);
-            spent_stmt.step_required();
-            item.spent_cents = spent_stmt.column_int64(0);
-        } else {
-            auto spent_stmt = db_.prepare(R"SQL(
-                SELECT COALESCE(SUM(amount_cents), 0)
-                FROM transactions
-                WHERE deleted_at IS NULL
-                  AND type = 'EXPENSE'
-                  AND transaction_date >= ?1
-                  AND transaction_date <= ?2;
+            stmt.bind_text(1, cat.id);
+            stmt.bind_text(2, start_date);
+            stmt.bind_text(3, end_date);
+            stmt.step_required();
+            cat_spent = stmt.column_int64(0);
+        }
+
+        std::int64_t cat_hist_months = 0;
+        Cents cat_hist_total = 0;
+        {
+            // Meses anteriores sin gasto en esta categoria NO existen para esta categoria (RF-16)
+            auto stmt = db_.prepare(R"SQL(
+                SELECT COUNT(*), COALESCE(SUM(month_total), 0)
+                FROM (
+                    SELECT substr(transaction_date, 1, 7) AS ym, SUM(amount_cents) AS month_total
+                    FROM transactions
+                    WHERE deleted_at IS NULL
+                      AND type = 'EXPENSE'
+                      AND category_id = ?1
+                      AND substr(transaction_date, 1, 7) < ?2
+                    GROUP BY ym
+                    HAVING month_total > 0
+                );
             )SQL");
-            spent_stmt.bind_text(1, start_date);
-            spent_stmt.bind_text(2, end_date);
-            spent_stmt.step_required();
-            item.spent_cents = spent_stmt.column_int64(0);
+            stmt.bind_text(1, cat.id);
+            stmt.bind_text(2, month);
+            stmt.step_required();
+            cat_hist_months = stmt.column_int64(0);
+            cat_hist_total = stmt.column_int64(1);
         }
 
-        item.remaining_cents = item.budget.limit_cents - item.spent_cents;
-        item.percentage = (static_cast<double>(item.spent_cents) * 100.0) /
-                          static_cast<double>(item.budget.limit_cents);
-
-        // Umbrales exactos en enteros (RF-17): > 100 % superado, >= 80 % aviso, < 80 % normal
-        if (item.spent_cents > item.budget.limit_cents) {
-            item.status = BudgetStatus::Exceeded;
-        } else if (item.spent_cents * 100 >= item.budget.limit_cents * 80) {
-            item.status = BudgetStatus::Warning;
-        } else {
-            item.status = BudgetStatus::Normal;
-        }
-
-        progress_list.push_back(std::move(item));
+        results.push_back(build_spending_comparison(
+            month, cat.id, cat.name, cat_spent, cat_hist_months, cat_hist_total
+        ));
     }
 
-    return progress_list;
+    return results;
 }
 
 } // namespace caronte
