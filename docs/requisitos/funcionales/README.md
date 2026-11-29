@@ -9,9 +9,9 @@ Los requisitos funcionales de **Caronte** se organizan en 6 módulos temáticos.
 | Módulo | Rango | Descripción |
 | :--- | :--- | :--- |
 | [Gestión de Cuentas](./cuentas/README.md) | `RF-01` – `RF-05` (5) | Creación, edición, archivado y consulta de cuentas y saldos. |
-| [Gestión de Categorías](./categorias/README.md) | `RF-06` – `RF-08` (3) | Catálogo neutro de categorías para organizar y filtrar movimientos. |
+| [Gestión de Categorías](./categorias/README.md) | `RF-06` – `RF-08` (3) | Catálogo neutro de categorías/etiquetas para organizar y filtrar movimientos. |
 | [Registro y Gestión de Movimientos](./movimientos/README.md) | `RF-09` – `RF-14` (6) | Alta, edición, borrado seguro y búsqueda de ingresos, gastos y traspasos. |
-| [Presupuestos Mensuales](./presupuestos/README.md) | `RF-15` – `RF-18` (4) | Control del gasto mensual, límites por categoría/global y alertas. |
+| [Control Mensual y Media Histórica](./control-mensual/README.md) | `RF-15` – `RF-18` (4) | Seguimiento del gasto mensual y comparación automática frente a la media de meses anteriores. |
 | [Panel, Gráficos y Estadísticas](./graficos/README.md) | `RF-19` – `RF-23` (5) | Dashboard principal, distribución por categorías, evolución de saldo y comparativa mensual. |
 | [Importación, Exportación y Copias de Seguridad](./datos/README.md) | `RF-24` – `RF-27` (4) | Exportación CSV/Excel, importación CSV validada y backups completos. |
 
@@ -22,7 +22,7 @@ Los requisitos funcionales de **Caronte** se organizan en 6 módulos temáticos.
 | [RF-01](./cuentas/RF-01.md) | [Gestión de Cuentas](./cuentas/README.md) | Crear cuenta | Alta |
 | [RF-02](./cuentas/RF-02.md) | [Gestión de Cuentas](./cuentas/README.md) | Editar cuenta | Media |
 | [RF-03](./cuentas/RF-03.md) | [Gestión de Cuentas](./cuentas/README.md) | Archivar y desarchivar cuentas | Alta |
-| [RF-04](./cuentas/RF-04.md) | [Gestión de Cuentas](./cuentas/README.md) | Resumen de cuentas y patrimonio total | Alta |
+| [RF-04](./cuentas/RF-04.md) | [Gestión de Cuentas](./cuentas/README.md) | Resumen de cuentas y patrimonio total opcional | Alta |
 | [RF-05](./cuentas/RF-05.md) | [Gestión de Cuentas](./cuentas/README.md) | Detalle individual de cuenta | Alta |
 | [RF-06](./categorias/RF-06.md) | [Gestión de Categorías](./categorias/README.md) | Categorías iniciales mínimas | Alta |
 | [RF-07](./categorias/RF-07.md) | [Gestión de Categorías](./categorias/README.md) | CRUD completo de categorías | Alta |
@@ -33,10 +33,10 @@ Los requisitos funcionales de **Caronte** se organizan en 6 módulos temáticos.
 | [RF-12](./movimientos/RF-12.md) | [Registro y Gestión de Movimientos](./movimientos/README.md) | Eliminación de movimientos con confirmación | Alta |
 | [RF-13](./movimientos/RF-13.md) | [Registro y Gestión de Movimientos](./movimientos/README.md) | Búsqueda, filtrado y ordenación de movimientos | Alta |
 | [RF-14](./movimientos/RF-14.md) | [Registro y Gestión de Movimientos](./movimientos/README.md) | Distinción visual de tipos de movimiento | Media |
-| [RF-15](./presupuestos/RF-15.md) | [Presupuestos Mensuales](./presupuestos/README.md) | Control de gasto mensual | Alta |
-| [RF-16](./presupuestos/RF-16.md) | [Presupuestos Mensuales](./presupuestos/README.md) | Configuración de límites de presupuesto mensual | Alta |
-| [RF-17](./presupuestos/RF-17.md) | [Presupuestos Mensuales](./presupuestos/README.md) | Indicadores de progreso y alertas visuales de presupuesto | Media |
-| [RF-18](./presupuestos/RF-18.md) | [Presupuestos Mensuales](./presupuestos/README.md) | Consulta histórica de presupuestos mensuales | Media |
+| [RF-15](./control-mensual/RF-15.md) | [Control Mensual y Media Histórica](./control-mensual/README.md) | Control de gasto mensual | Alta |
+| [RF-16](./control-mensual/RF-16.md) | [Control Mensual y Media Histórica](./control-mensual/README.md) | Cálculo automático de la media de meses anteriores | Alta |
+| [RF-17](./control-mensual/RF-17.md) | [Control Mensual y Media Histórica](./control-mensual/README.md) | Indicadores visuales frente a la media histórica | Alta |
+| [RF-18](./control-mensual/RF-18.md) | [Control Mensual y Media Histórica](./control-mensual/README.md) | Consulta histórica de meses anteriores | Media |
 | [RF-19](./graficos/RF-19.md) | [Panel, Gráficos y Estadísticas](./graficos/README.md) | Panel principal (Dashboard) | Alta |
 | [RF-20](./graficos/RF-20.md) | [Panel, Gráficos y Estadísticas](./graficos/README.md) | Gráfico de distribución por categorías | Alta |
 | [RF-21](./graficos/RF-21.md) | [Panel, Gráficos y Estadísticas](./graficos/README.md) | Gráfico de evolución del saldo | Alta |

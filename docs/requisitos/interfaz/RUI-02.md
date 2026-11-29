@@ -31,7 +31,7 @@ El cambio debe aplicarse al instante en todas las pantallas y gráficos, y la pr
 - [RUI-01 — Ventana nativa redimensionable en Windows](./RUI-01.md)
 - [RUI-04 — Idioma Español (España) y claridad visual](./RUI-04.md)
 - [RF-14 — Distinción visual de tipos de movimiento](../funcionales/movimientos/RF-14.md)
-- [RF-17 — Indicadores de progreso y alertas visuales de presupuesto](../funcionales/presupuestos/RF-17.md)
+- [RF-17 — Indicadores de progreso y alertas visuales de presupuesto](../funcionales/control-mensual/RF-17.md)
 
 ---
 

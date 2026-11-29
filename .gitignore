@@ -22,6 +22,11 @@ desktop.ini
 .env.*
 !.env.example
 
+# Carpetas de compilacion CMake y artefactos
+build/
+out/
+CMakeUserPresets.json
+
 # Carpetas temporales y logs
 *.log
 tmp/
