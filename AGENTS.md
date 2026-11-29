@@ -21,3 +21,8 @@ Cada vez que se añada o modifique código en Caronte, la respuesta al usuario d
 - **Ficheros añadidos o modificados.**
 - **Conceptos técnicos utilizados:** explicación breve de las construcciones relevantes de C++20, SQLite/SQL, CMake o Qt 6/QML empleadas.
 - **Conexiones entre piezas:** resumen claro de cómo interactúa lo nuevo con el resto del proyecto.
+
+## 3. Flujo de ramas Git
+
+- **Crear nuevas ramas siempre desde `main`:** Cada vez que el usuario pida crear una rama nueva (por ejemplo `feature/...`, `fix/...`, etc.), la rama debe crearse **siempre partiendo de `main`** (`git checkout -b <nueva-rama> main` o cambiando primero a `main`), **salvo que el usuario indique explícitamente otra rama base**.
+- Si existen cambios sin confirmar en la rama actual que impidan cambiar limpiamente a `main`, avisar al usuario antes de crear la rama.
