@@ -1,7 +1,7 @@
 #include "caronte/data/caronte_repository.hpp"
-#include "caronte/core/category_defaults.hpp"
 #include "caronte/core/time_utils.hpp"
 #include "caronte/core/uuid.hpp"
+#include "caronte/core/visual_defaults.hpp"
 
 #include <cctype>
 #include <string>
@@ -169,6 +169,16 @@ Account CaronteRepository::create_account(const CreateAccountInput& input) {
     const std::string now = utc_now_iso8601();
     const Cents initial_cents = input.initial_balance_cents.value_or(0); // RN-01: opcional, 0 por defecto
 
+    // RF-01: si el usuario no indica color o icono al crear, asignar aleatoriamente (siempre configurables)
+    const std::string resolved_color =
+        (input.color.has_value() && !trim(*input.color).empty())
+            ? trim(*input.color)
+            : random_default_color();
+    const std::string resolved_icon =
+        (input.icon.has_value() && !trim(*input.icon).empty())
+            ? trim(*input.icon)
+            : random_account_icon();
+
     auto stmt = db_.prepare(R"SQL(
         INSERT INTO accounts (
             id, owner_user_id, name, currency, initial_balance_cents,
@@ -179,8 +189,8 @@ Account CaronteRepository::create_account(const CreateAccountInput& input) {
     stmt.bind_text(2, db_.current_user_id());
     stmt.bind_text(3, clean_name);
     stmt.bind_int64(4, initial_cents);
-    stmt.bind_optional_text(5, input.color);
-    stmt.bind_optional_text(6, input.icon);
+    stmt.bind_text(5, resolved_color);
+    stmt.bind_text(6, resolved_icon);
     stmt.bind_optional_text(7, input.notes);
     stmt.bind_text(8, now);
     stmt.bind_text(9, now);
@@ -415,7 +425,7 @@ Category CaronteRepository::create_category(const CreateCategoryInput& input) {
     const std::string resolved_color =
         (input.color.has_value() && !trim(*input.color).empty())
             ? trim(*input.color)
-            : random_category_color();
+            : random_default_color();
     const std::string resolved_icon =
         (input.icon.has_value() && !trim(*input.icon).empty())
             ? trim(*input.icon)

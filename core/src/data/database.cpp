@@ -1,7 +1,7 @@
 #include "caronte/data/database.hpp"
-#include "caronte/core/category_defaults.hpp"
 #include "caronte/core/time_utils.hpp"
 #include "caronte/core/uuid.hpp"
+#include "caronte/core/visual_defaults.hpp"
 
 #include <array>
 #include <cctype>
@@ -372,7 +372,7 @@ User Database::setup_initial_user(const std::string& name) {
         stmt.bind_text(1, generate_uuid_v4());
         stmt.bind_text(2, user_id);
         stmt.bind_text(3, cat_name);
-        stmt.bind_text(4, random_category_color());
+        stmt.bind_text(4, random_default_color());
         stmt.bind_text(5, random_category_icon());
         stmt.bind_text(6, now);
         stmt.bind_text(7, now);

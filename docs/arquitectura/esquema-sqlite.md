@@ -47,8 +47,8 @@ CREATE TABLE accounts (
     name                  TEXT NOT NULL,       -- Obligatorio, no vacio, unico entre activas
     currency              TEXT NOT NULL DEFAULT 'EUR',
     initial_balance_cents INTEGER NOT NULL DEFAULT 0,  -- RN-01 y RN-06 (en centimos)
-    color                 TEXT,                -- Opcional configurable
-    icon                  TEXT,                -- Opcional configurable
+    color                 TEXT,                -- Aleatorio al crear si no se indica, configurable (RF-01)
+    icon                  TEXT,                -- Aleatorio al crear si no se indica, configurable (RF-01)
     notes                 TEXT,                -- Opcional configurable
     is_archived           INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)), -- RN-04
     sync_version          INTEGER NOT NULL DEFAULT 1,

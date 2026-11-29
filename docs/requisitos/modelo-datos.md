@@ -29,8 +29,8 @@ erDiagram
         string name "Obligatorio, unico entre activas (RF-01)"
         string currency "EUR por defecto"
         int initial_balance_cents "Opcional, 0 por defecto (RN-01)"
-        string color "Opcional configurable"
-        string icon "Opcional configurable"
+        string color "Aleatorio al crear, configurable (RF-01)"
+        string icon "Aleatorio al crear, configurable (RF-01)"
         string notes "Opcional configurable"
         boolean is_archived
         int sync_version

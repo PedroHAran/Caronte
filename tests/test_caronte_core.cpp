@@ -110,12 +110,17 @@ TEST_CASE("RF-01, RN-01 y RF-09: Cuentas sin type, saldo inicial opcional y cate
     // Nombre vacio rechazado
     REQUIRE_THROWS_AS(repo.create_account({.name = "   "}), DomainError);
 
-    // Cuenta sin saldo inicial -> 0,00 EUR
+    // Cuenta sin saldo inicial ni color/icono -> 0,00 EUR + color e icono aleatorios (RF-01)
     const auto efectivo = repo.create_account({.name = "Efectivo"});
     REQUIRE(efectivo.initial_balance_cents == 0);
     REQUIRE(repo.get_account_balance(efectivo.id) == 0);
+    REQUIRE(efectivo.color.has_value());
+    REQUIRE(efectivo.color->size() == 7);
+    REQUIRE((*efectivo.color)[0] == '#');
+    REQUIRE(efectivo.icon.has_value());
+    REQUIRE(!efectivo.icon->empty());
 
-    // Cuenta con saldo inicial, color, icono y notas configurables
+    // Cuenta con saldo inicial, color, icono y notas configurables (respeta los elegidos)
     const auto nomina = repo.create_account({
         .name = "Nómina",
         .initial_balance_cents = 150000,
@@ -125,6 +130,7 @@ TEST_CASE("RF-01, RN-01 y RF-09: Cuentas sin type, saldo inicial opcional y cate
     });
     REQUIRE(nomina.initial_balance_cents == 150000);
     REQUIRE(nomina.color == "#2563EB");
+    REQUIRE(nomina.icon == "bank");
     REQUIRE(nomina.notes == "Cuenta principal");
 
     const auto comida_id = find_category_id(repo, "Comida");
