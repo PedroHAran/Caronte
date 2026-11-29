@@ -1,4 +1,5 @@
 #include "caronte/data/caronte_repository.hpp"
+#include "caronte/core/category_defaults.hpp"
 #include "caronte/core/time_utils.hpp"
 #include "caronte/core/uuid.hpp"
 
@@ -410,6 +411,16 @@ Category CaronteRepository::create_category(const CreateCategoryInput& input) {
     const std::string id = generate_uuid_v4();
     const std::string now = utc_now_iso8601();
 
+    // RF-07: si el usuario no indica color o icono al crear, asignar aleatoriamente (siempre configurables)
+    const std::string resolved_color =
+        (input.color.has_value() && !trim(*input.color).empty())
+            ? trim(*input.color)
+            : random_category_color();
+    const std::string resolved_icon =
+        (input.icon.has_value() && !trim(*input.icon).empty())
+            ? trim(*input.icon)
+            : random_category_icon();
+
     auto stmt = db_.prepare(R"SQL(
         INSERT INTO categories (
             id, owner_user_id, name, color, icon, is_archived, sync_version, created_at, updated_at, deleted_at
@@ -418,8 +429,8 @@ Category CaronteRepository::create_category(const CreateCategoryInput& input) {
     stmt.bind_text(1, id);
     stmt.bind_text(2, db_.current_user_id());
     stmt.bind_text(3, clean_name);
-    stmt.bind_optional_text(4, input.color);
-    stmt.bind_optional_text(5, input.icon);
+    stmt.bind_text(4, resolved_color);
+    stmt.bind_text(5, resolved_icon);
     stmt.bind_text(6, now);
     stmt.bind_text(7, now);
     stmt.execute();

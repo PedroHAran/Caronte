@@ -51,7 +51,7 @@ TEST_CASE("RNF-03, RNF-05 y RF-06: Primer arranque pide nombre de usuario y crea
     REQUIRE(db.current_user().has_value());
     REQUIRE(db.current_user()->name == "Pedro");
 
-    // Verificar exactamente las 3 categorias iniciales neutras SIN color ni icono fijos
+    // Verificar exactamente las 3 categorias iniciales neutras con color e icono aleatorios (RF-06, RF-07)
     CaronteRepository repo(db);
     const auto categories = repo.list_categories();
     REQUIRE(categories.size() == 3);
@@ -60,8 +60,11 @@ TEST_CASE("RNF-03, RNF-05 y RF-06: Primer arranque pide nombre de usuario y crea
     for (const auto& c : categories) {
         names.push_back(c.name);
         REQUIRE(c.id.size() == 36);
-        REQUIRE(!c.color.has_value());
-        REQUIRE(!c.icon.has_value());
+        REQUIRE(c.color.has_value());
+        REQUIRE(c.color->size() == 7);
+        REQUIRE((*c.color)[0] == '#');
+        REQUIRE(c.icon.has_value());
+        REQUIRE(!c.icon->empty());
     }
     std::sort(names.begin(), names.end());
 
@@ -69,24 +72,35 @@ TEST_CASE("RNF-03, RNF-05 y RF-06: Primer arranque pide nombre de usuario y crea
     REQUIRE(names == expected);
 }
 
-TEST_CASE("RF-07 y RF-08: Categorias configurables (nombre, color, icono) sin duplicados", "[categorias][RF-07][RF-08]") {
+TEST_CASE("RF-07 y RF-08: Categorias configurables con color/icono aleatorios por defecto y sin duplicados", "[categorias][RF-07][RF-08]") {
     auto db = create_initialized_db();
     CaronteRepository repo(db);
 
     REQUIRE_THROWS_AS(repo.create_category({.name = " comida "}), DomainError);
     REQUIRE_THROWS_AS(repo.create_category({.name = "NÓMINA"}), DomainError);
 
+    // Crear sin indicar color ni icono -> asigna aleatorios automaticamente (RF-07)
+    const auto transporte = repo.create_category({.name = "Transporte"});
+    REQUIRE(transporte.name == "Transporte");
+    REQUIRE(transporte.color.has_value());
+    REQUIRE(transporte.color->size() == 7);
+    REQUIRE((*transporte.color)[0] == '#');
+    REQUIRE(transporte.icon.has_value());
+    REQUIRE(!transporte.icon->empty());
+
+    // Crear indicando color e icono concretos -> respeta los elegidos por el usuario (RF-07)
     const auto ocio = repo.create_category({.name = "Ocio", .color = "#8B5CF6", .icon = "gamepad"});
     REQUIRE(ocio.name == "Ocio");
     REQUIRE(ocio.color == "#8B5CF6");
     REQUIRE(ocio.icon == "gamepad");
-    REQUIRE(repo.list_categories().size() == 4);
+    REQUIRE(repo.list_categories().size() == 5);
 
-    // Editar color y nombre de una categoria inicial
+    // Editar color, icono y nombre de una categoria inicial
     const auto comida_id = find_category_id(repo, "Comida");
-    const auto edited = repo.update_category({.id = comida_id, .name = "Alimentación", .color = "#F59E0B"});
+    const auto edited = repo.update_category({.id = comida_id, .name = "Alimentación", .color = "#F59E0B", .icon = "utensils"});
     REQUIRE(edited.name == "Alimentación");
     REQUIRE(edited.color == "#F59E0B");
+    REQUIRE(edited.icon == "utensils");
 }
 
 TEST_CASE("RF-01, RN-01 y RF-09: Cuentas sin type, saldo inicial opcional y categoria opcional en ingresos/gastos", "[cuentas][RN-01][RF-01][RF-09]") {

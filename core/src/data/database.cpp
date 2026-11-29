@@ -1,4 +1,5 @@
 #include "caronte/data/database.hpp"
+#include "caronte/core/category_defaults.hpp"
 #include "caronte/core/time_utils.hpp"
 #include "caronte/core/uuid.hpp"
 
@@ -361,18 +362,20 @@ User Database::setup_initial_user(const std::string& name) {
         stmt.execute();
     }
 
-    // Exactamente las 3 categorias iniciales neutras SIN color ni icono fijos (RF-06, RN-05)
+    // Exactamente las 3 categorias iniciales neutras con color e icono aleatorios configurables (RF-06, RF-07, RN-05)
     const std::array<const char*, 3> initial_categories{"Vivienda", "Comida", "Nómina"};
     for (const char* cat_name : initial_categories) {
         auto stmt = prepare(
             "INSERT INTO categories (id, owner_user_id, name, color, icon, is_archived, sync_version, created_at, updated_at, deleted_at) "
-            "VALUES (?1, ?2, ?3, NULL, NULL, 0, 1, ?4, ?5, NULL);"
+            "VALUES (?1, ?2, ?3, ?4, ?5, 0, 1, ?6, ?7, NULL);"
         );
         stmt.bind_text(1, generate_uuid_v4());
         stmt.bind_text(2, user_id);
         stmt.bind_text(3, cat_name);
-        stmt.bind_text(4, now);
-        stmt.bind_text(5, now);
+        stmt.bind_text(4, random_category_color());
+        stmt.bind_text(5, random_category_icon());
+        stmt.bind_text(6, now);
+        stmt.bind_text(7, now);
         stmt.execute();
     }
 

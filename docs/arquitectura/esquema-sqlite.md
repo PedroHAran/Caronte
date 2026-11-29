@@ -62,8 +62,8 @@ CREATE TABLE categories (
     id            TEXT PRIMARY KEY,            -- UUID
     owner_user_id TEXT NOT NULL REFERENCES users(id),
     name          TEXT NOT NULL,               -- Iniciales: Vivienda, Comida, Nomina
-    color         TEXT,                        -- Opcional configurable (NULL al iniciar)
-    icon          TEXT,                        -- Opcional configurable (NULL al iniciar)
+    color         TEXT,                        -- Aleatorio al crear si no se indica, configurable (RF-07)
+    icon          TEXT,                        -- Aleatorio al crear si no se indica, configurable (RF-07)
     is_archived   INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
     sync_version  INTEGER NOT NULL DEFAULT 1,
     created_at    TEXT NOT NULL,

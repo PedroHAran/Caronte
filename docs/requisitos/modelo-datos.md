@@ -43,8 +43,8 @@ erDiagram
         string id PK "UUID"
         string owner_user_id FK
         string name "Etiqueta neutra sin tipo gasto/ingreso (RN-05)"
-        string color "Opcional configurable (NULL por defecto)"
-        string icon "Opcional configurable (NULL por defecto)"
+        string color "Aleatorio al crear, configurable (RF-07)"
+        string icon "Aleatorio al crear, configurable (RF-07)"
         boolean is_archived
         int sync_version
         datetime created_at
