@@ -450,6 +450,18 @@ TEST_CASE("RN-06 y utilidades: Precision monetaria, formato EUR y validacion de 
     REQUIRE(format_eur(5) == "0,05 €");
     REQUIRE(format_eur(123456) == "1.234,56 €");
     REQUIRE(format_eur(-9876543) == "-98.765,43 €");
+    REQUIRE(format_eur_input(123456) == "1234,56");
+    REQUIRE(format_eur_input(-5) == "-0,05");
+
+    REQUIRE(parse_eur_to_cents("0") == Cents{0});
+    REQUIRE(parse_eur_to_cents("1500") == Cents{150000});
+    REQUIRE(parse_eur_to_cents("1.500,50 €") == Cents{150050});
+    REQUIRE(parse_eur_to_cents("-25,5") == Cents{-2550});
+    REQUIRE(parse_eur_to_cents("12.50") == Cents{1250});
+    REQUIRE(parse_eur_to_cents("1.500") == Cents{150000});
+    REQUIRE(!parse_eur_to_cents("").has_value());
+    REQUIRE(!parse_eur_to_cents("10,123").has_value());
+    REQUIRE(!parse_eur_to_cents("abc").has_value());
 
     REQUIRE(is_valid_iso_date("2026-11-29"));
     REQUIRE(!is_valid_iso_date("2026-02-30"));

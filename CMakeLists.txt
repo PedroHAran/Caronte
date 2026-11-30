@@ -15,8 +15,13 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(CARONTE_BUILD_TESTS "Compilar tests unitarios de caronte_core con Catch2" ON)
+option(CARONTE_BUILD_UI    "Compilar aplicacion grafica de escritorio Qt 6 / QML" ON)
 
 add_subdirectory(core)
+
+if(CARONTE_BUILD_UI)
+    add_subdirectory(ui)
+endif()
 
 if(CARONTE_BUILD_TESTS)
     enable_testing()

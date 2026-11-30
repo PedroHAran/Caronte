@@ -1,0 +1,67 @@
+#include "bridge/AppController.hpp"
+#include "caronte/data/caronte_repository.hpp"
+#include "caronte/data/database.hpp"
+
+#include <QCommandLineParser>
+#include <QDir>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QQuickStyle>
+#include <QStandardPaths>
+#include <QtQml>
+
+#include <iostream>
+
+int main(int argc, char* argv[]) {
+    QGuiApplication app(argc, argv);
+    app.setOrganizationName(QStringLiteral("Caronte"));
+    app.setApplicationName(QStringLiteral("Caronte"));
+    app.setApplicationVersion(QStringLiteral("0.1.0"));
+
+    // Estilo Basic para controlar al 100 % la estetica de modo claro y modo oscuro (RUI-02)
+    QQuickStyle::setStyle(QStringLiteral("Basic"));
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription(QStringLiteral("Caronte - Gestion de cuentas personales (Local-First)"));
+    parser.addHelpOption();
+    parser.addVersionOption();
+    QCommandLineOption dbOption(
+        QStringList{QStringLiteral("d"), QStringLiteral("db")},
+        QStringLiteral("Ruta personalizada a la base de datos SQLite."),
+        QStringLiteral("path")
+    );
+    parser.addOption(dbOption);
+    parser.process(app);
+
+    QString dbPath = parser.value(dbOption);
+    if (dbPath.isEmpty()) {
+        const QString dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+        QDir().mkpath(dataDir);
+        dbPath = QDir(dataDir).filePath(QStringLiteral("caronte.db"));
+    }
+
+    try {
+        caronte::Database db(dbPath.toStdString());
+        db.initialize_schema();
+        caronte::CaronteRepository repo(db);
+        caronte::ui::AppController controller(db, repo);
+
+        // Exponer el controlador C++ como singleton QML: `App`
+        qmlRegisterSingletonInstance("Caronte.UI", 1, 0, "App", &controller);
+
+        QQmlApplicationEngine engine;
+        QObject::connect(
+            &engine,
+            &QQmlApplicationEngine::objectCreationFailed,
+            &app,
+            []() { QCoreApplication::exit(-1); },
+            Qt::QueuedConnection
+        );
+        engine.loadFromModule("Caronte.UI", "Main");
+
+        return app.exec();
+    } catch (const std::exception& ex) {
+        std::cerr << "Error fatal iniciando Caronte: " << ex.what() << '\n';
+        return 1;
+    }
+}
