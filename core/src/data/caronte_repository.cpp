@@ -169,15 +169,24 @@ Account CaronteRepository::create_account(const CreateAccountInput& input) {
     const std::string now = utc_now_iso8601();
     const Cents initial_cents = input.initial_balance_cents.value_or(0); // RN-01: opcional, 0 por defecto
 
-    // RF-01: si el usuario no indica color o icono al crear, asignar aleatoriamente (siempre configurables)
+    // RF-01: color aleatorio; icono por coincidencia de nombre y priorizando iconos no usados
     const std::string resolved_color =
         (input.color.has_value() && !trim(*input.color).empty())
             ? trim(*input.color)
             : random_default_color();
-    const std::string resolved_icon =
-        (input.icon.has_value() && !trim(*input.icon).empty())
-            ? trim(*input.icon)
-            : random_account_icon();
+
+    std::string resolved_icon;
+    if (input.icon.has_value() && !trim(*input.icon).empty()) {
+        resolved_icon = trim(*input.icon);
+    } else {
+        std::vector<std::string> used_icons;
+        for (const auto& acc : list_accounts(false)) {
+            if (acc.icon.has_value() && !acc.icon->empty()) {
+                used_icons.push_back(*acc.icon);
+            }
+        }
+        resolved_icon = pick_account_icon(clean_name, used_icons);
+    }
 
     auto stmt = db_.prepare(R"SQL(
         INSERT INTO accounts (
@@ -213,25 +222,24 @@ Account CaronteRepository::update_account(const UpdateAccountInput& input) {
         validate_unique_account_name(clean_name, input.id);
     }
 
+    // RF-02: initial_balance_cents NO se modifica al editar una cuenta
     const std::string now = utc_now_iso8601();
     auto stmt = db_.prepare(R"SQL(
         UPDATE accounts
         SET name = ?1,
-            initial_balance_cents = ?2,
-            color = ?3,
-            icon = ?4,
-            notes = ?5,
+            color = ?2,
+            icon = ?3,
+            notes = ?4,
             sync_version = sync_version + 1,
-            updated_at = ?6
-        WHERE id = ?7 AND deleted_at IS NULL;
+            updated_at = ?5
+        WHERE id = ?6 AND deleted_at IS NULL;
     )SQL");
     stmt.bind_text(1, clean_name);
-    stmt.bind_int64(2, input.initial_balance_cents);
-    stmt.bind_optional_text(3, input.color);
-    stmt.bind_optional_text(4, input.icon);
-    stmt.bind_optional_text(5, input.notes);
-    stmt.bind_text(6, now);
-    stmt.bind_text(7, input.id);
+    stmt.bind_optional_text(2, input.color);
+    stmt.bind_optional_text(3, input.icon);
+    stmt.bind_optional_text(4, input.notes);
+    stmt.bind_text(5, now);
+    stmt.bind_text(6, input.id);
     stmt.execute();
 
     return *find_account_by_id(input.id);
