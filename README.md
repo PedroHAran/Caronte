@@ -8,7 +8,7 @@ Aplicación de escritorio para Windows orientada a la gestión de cuentas de din
 
 Todo el alcance funcional, contable y técnico del proyecto está documentado de forma modular y navegable:
 
-- **[Índice Maestro de Requisitos](./docs/requisitos/README.md)** (49 requisitos individuales)
+- **[Índice Maestro de Requisitos](./docs/requisitos/README.md)** (50 requisitos individuales)
 - **[Arquitectura y Stack Tecnológico](./docs/arquitectura/README.md)** (C++20 + Qt 6 QML + SQLite 3)
   - [Capas y Estructura del Proyecto](./docs/arquitectura/capas-y-estructura.md)
   - [Esquema SQLite 3 (Explicado)](./docs/arquitectura/esquema-sqlite.md)

@@ -27,7 +27,8 @@ Toda la interfaz (menús, botones, etiquetas, mensajes de validación, confirmac
 - [RF-12 — Eliminación de movimientos con confirmación](../funcionales/movimientos/RF-12.md)
 - [RF-14 — Distinción visual de tipos de movimiento](../funcionales/movimientos/RF-14.md)
 - [RUI-02 — Modo claro y modo oscuro](./RUI-02.md)
+- [RUI-05 — Botón y sección de Ajustes](./RUI-05.md)
 
 ---
 
-[← RUI-03: Agilidad en el registro diario y soporte de teclado](./RUI-03.md) | [↑ Volver a Requisitos de Interfaz y UX](./README.md) | *(Fin de sección)*
+[← RUI-03: Agilidad en el registro diario y soporte de teclado](./RUI-03.md) | [↑ Volver a Requisitos de Interfaz y UX](./README.md) | [RUI-05: Botón y sección de Ajustes →](./RUI-05.md)

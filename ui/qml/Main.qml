@@ -5,7 +5,7 @@ import Caronte.UI 1.0
 import "theme"
 import "pages"
 
-// Ventana nativa redimensionable de Caronte en Windows (RUI-01, RUI-02, RUI-04).
+// Ventana nativa redimensionable de Caronte en Windows (RUI-01, RUI-02, RUI-04, RUI-05).
 ApplicationWindow {
     id: window
 
@@ -18,47 +18,29 @@ ApplicationWindow {
     color: appTheme.windowBg
 
     readonly property bool wideLayout: width >= 760
+    property string activePage: "accounts" // "accounts" | "settings"
 
     Theme {
         id: appTheme
         dark: App.isDarkTheme
     }
 
-    // Selector de tema reutilizable: Sistema / Claro / Oscuro (RUI-02)
-    component ThemeSelector: RowLayout {
-        spacing: 4
-
-        Repeater {
-            model: [
-                { mode: "system", label: "Sistema" },
-                { mode: "light",  label: "Claro"   },
-                { mode: "dark",   label: "Oscuro"  }
-            ]
-            delegate: Button {
-                required property var modelData
-                readonly property bool selected: App.themeMode === modelData.mode
-                text: modelData.label
-                Layout.fillWidth: true
-                onClicked: App.themeMode = modelData.mode
-                background: Rectangle {
-                    color: selected ? appTheme.accentSoftBg : "transparent"
-                    border.color: selected ? appTheme.accent : appTheme.border
-                    border.width: 1
-                    radius: appTheme.radiusSm
-                }
-                contentItem: Label {
-                    text: parent.text
-                    color: selected ? appTheme.accent : appTheme.textSecondary
-                    font.pixelSize: 12
-                    font.bold: selected
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    topPadding: 6
-                    bottomPadding: 6
-                    leftPadding: 8
-                    rightPadding: 8
-                }
-            }
+    // Boton de navegacion reutilizable para barra lateral y barra compacta
+    component NavButton: Button {
+        property bool active: false
+        background: Rectangle {
+            color: active ? appTheme.accentSoftBg : (parent.hovered ? appTheme.surfaceHover : "transparent")
+            radius: appTheme.radiusSm
+        }
+        contentItem: Label {
+            text: parent.text
+            color: active ? appTheme.accent : appTheme.textPrimary
+            font.pixelSize: 14
+            font.bold: active
+            leftPadding: 12
+            rightPadding: 12
+            topPadding: 9
+            bottomPadding: 9
         }
     }
 
@@ -69,7 +51,7 @@ ApplicationWindow {
         theme: appTheme
     }
 
-    // Aplicacion principal tras registrar nombre inicial (una sola instancia de contenido para redimensionar sin perder estado)
+    // Aplicacion principal tras registrar nombre inicial
     Item {
         anchors.fill: parent
         visible: App.hasInitialUser
@@ -95,10 +77,11 @@ ApplicationWindow {
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: 18
-                spacing: 16
+                spacing: 8
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.bottomMargin: 12
                     spacing: 2
 
                     Label {
@@ -117,41 +100,21 @@ ApplicationWindow {
                     }
                 }
 
-                Button {
+                NavButton {
                     text: "Cuentas"
+                    active: window.activePage === "accounts"
                     Layout.fillWidth: true
-                    background: Rectangle {
-                        color: appTheme.accentSoftBg
-                        radius: appTheme.radiusSm
-                    }
-                    contentItem: Label {
-                        text: parent.text
-                        color: appTheme.accent
-                        font.pixelSize: 14
-                        font.bold: true
-                        leftPadding: 12
-                        rightPadding: 12
-                        topPadding: 10
-                        bottomPadding: 10
-                    }
+                    onClicked: window.activePage = "accounts"
                 }
 
                 Item { Layout.fillHeight: true }
 
-                ColumnLayout {
+                // Boton de Ajustes (RUI-05): el tema vive dentro de Ajustes, no en la pantalla principal (RUI-02)
+                NavButton {
+                    text: "⚙ Ajustes"
+                    active: window.activePage === "settings"
                     Layout.fillWidth: true
-                    spacing: 6
-
-                    Label {
-                        text: "Tema"
-                        color: appTheme.textSecondary
-                        font.pixelSize: 12
-                        font.bold: true
-                    }
-
-                    ThemeSelector {
-                        Layout.fillWidth: true
-                    }
+                    onClicked: window.activePage = "settings"
                 }
             }
         }
@@ -178,30 +141,48 @@ ApplicationWindow {
                 id: topBarRow
                 anchors.fill: parent
                 anchors.margins: 10
-                spacing: 12
+                spacing: 8
 
                 Label {
-                    text: "Caronte · " + App.userName
+                    text: "Caronte"
                     color: appTheme.textPrimary
-                    font.pixelSize: 15
+                    font.pixelSize: 16
                     font.bold: true
-                    elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
 
-                ThemeSelector {
-                    Layout.preferredWidth: 210
+                NavButton {
+                    text: "Cuentas"
+                    active: window.activePage === "accounts"
+                    onClicked: window.activePage = "accounts"
+                }
+
+                NavButton {
+                    text: "⚙ Ajustes"
+                    active: window.activePage === "settings"
+                    onClicked: window.activePage = "settings"
                 }
             }
         }
 
-        // Unica instancia de contenido: se reancla suavemente al cambiar entre modo ancho y compacto
-        AccountsPage {
+        // Contenedor unico de vistas: mantiene estado al redimensionar (RUI-01)
+        Item {
             anchors.left: window.wideLayout ? sidebar.right : parent.left
             anchors.right: parent.right
             anchors.top: window.wideLayout ? parent.top : topBar.bottom
             anchors.bottom: parent.bottom
-            theme: appTheme
+
+            AccountsPage {
+                anchors.fill: parent
+                visible: window.activePage === "accounts"
+                theme: appTheme
+            }
+
+            SettingsPage {
+                anchors.fill: parent
+                visible: window.activePage === "settings"
+                theme: appTheme
+            }
         }
     }
 }

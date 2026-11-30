@@ -17,6 +17,7 @@ qt_add_qml_module(Caronte
         qml/theme/Theme.qml
         qml/pages/OnboardingPage.qml
         qml/pages/AccountsPage.qml
+        qml/pages/SettingsPage.qml
         qml/components/AccountDialog.qml
         qml/components/ConfirmDialog.qml
 )

@@ -1,6 +1,6 @@
 # Sistema de Requisitos — Caronte
 
-> **Estado:** Aprobado v1.0 | **Total de requisitos individuales:** 49 documentos navegables
+> **Estado:** Aprobado v1.0 | **Total de requisitos individuales:** 50 documentos navegables
 > Cada requisito vive en su propio archivo Markdown para permitir editarlo, versionarlo en Git y consultarlo de forma independiente.
 
 ---
@@ -22,7 +22,7 @@
 | **Principios Inmutables** | [principios/README.md](./principios/README.md) | 4 | [`P-01`](./principios/P-01.md) – [`P-04`](./principios/P-04.md) |
 | **Reglas de Negocio** | [reglas-negocio/README.md](./reglas-negocio/README.md) | 6 | [`RN-01`](./reglas-negocio/RN-01.md) – [`RN-06`](./reglas-negocio/RN-06.md) |
 | **Requisitos Funcionales** | [funcionales/README.md](./funcionales/README.md) | 27 | [`RF-01`](./funcionales/cuentas/RF-01.md) – [`RF-27`](./funcionales/datos/RF-27.md) |
-| **Interfaz y UX** | [interfaz/README.md](./interfaz/README.md) | 4 | [`RUI-01`](./interfaz/RUI-01.md) – [`RUI-04`](./interfaz/RUI-04.md) |
+| **Interfaz y UX** | [interfaz/README.md](./interfaz/README.md) | 5 | [`RUI-01`](./interfaz/RUI-01.md) – [`RUI-05`](./interfaz/RUI-05.md) |
 | **Requisitos No Funcionales** | [no-funcionales/README.md](./no-funcionales/README.md) | 8 | [`RNF-01`](./no-funcionales/RNF-01.md) – [`RNF-08`](./no-funcionales/RNF-08.md) |
 
 ---
