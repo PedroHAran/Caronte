@@ -198,13 +198,14 @@ Dialog {
                     }
                 }
 
-                // 3. Color (aleatorio al crear o configurable de la paleta de RF-01)
+                // 3. Color (solo visible al editar — RF-02; al crear se asigna aleatorio automaticamente — RF-01)
                 ColumnLayout {
+                    visible: root.editMode
                     Layout.fillWidth: true
                     spacing: 6
 
                     Label {
-                        text: root.editMode ? "Color" : "Color (aleatorio si no eliges)"
+                        text: "Color"
                         color: theme.textPrimary
                         font.pixelSize: 13
                         font.bold: true
@@ -213,29 +214,6 @@ Dialog {
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
-
-                        // Opcion Aleatorio (solo en creacion)
-                        Button {
-                            visible: !root.editMode
-                            text: "Aleatorio"
-                            onClicked: root.selectedColor = ""
-                            background: Rectangle {
-                                color: root.selectedColor === "" ? theme.accentSoftBg : theme.inputBg
-                                border.color: root.selectedColor === "" ? theme.accent : theme.borderStrong
-                                border.width: root.selectedColor === "" ? 2 : 1
-                                radius: theme.radiusSm
-                            }
-                            contentItem: Label {
-                                text: parent.text
-                                color: root.selectedColor === "" ? theme.accent : theme.textSecondary
-                                font.pixelSize: 12
-                                font.bold: root.selectedColor === ""
-                                leftPadding: 10
-                                rightPadding: 10
-                                topPadding: 5
-                                bottomPadding: 5
-                            }
-                        }
 
                         Repeater {
                             model: App.defaultColors
@@ -258,13 +236,14 @@ Dialog {
                     }
                 }
 
-                // 4. Icono (aleatorio al crear o configurable del catalogo de RF-01)
+                // 4. Icono (solo visible al editar — RF-02; al crear se asigna aleatorio automaticamente — RF-01)
                 ColumnLayout {
+                    visible: root.editMode
                     Layout.fillWidth: true
                     spacing: 6
 
                     Label {
-                        text: root.editMode ? "Icono" : "Icono (aleatorio si no eliges)"
+                        text: "Icono"
                         color: theme.textPrimary
                         font.pixelSize: 13
                         font.bold: true
@@ -273,28 +252,6 @@ Dialog {
                     Flow {
                         Layout.fillWidth: true
                         spacing: 8
-
-                        Button {
-                            visible: !root.editMode
-                            text: "Aleatorio"
-                            onClicked: root.selectedIcon = ""
-                            background: Rectangle {
-                                color: root.selectedIcon === "" ? theme.accentSoftBg : theme.inputBg
-                                border.color: root.selectedIcon === "" ? theme.accent : theme.borderStrong
-                                border.width: root.selectedIcon === "" ? 2 : 1
-                                radius: theme.radiusSm
-                            }
-                            contentItem: Label {
-                                text: parent.text
-                                color: root.selectedIcon === "" ? theme.accent : theme.textSecondary
-                                font.pixelSize: 12
-                                font.bold: root.selectedIcon === ""
-                                leftPadding: 10
-                                rightPadding: 10
-                                topPadding: 5
-                                bottomPadding: 5
-                            }
-                        }
 
                         Repeater {
                             model: App.defaultAccountIcons
