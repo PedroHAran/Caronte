@@ -8,6 +8,7 @@
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QStandardPaths>
+#include <QWindow>
 #include <QtQml>
 
 #include <iostream>
@@ -58,6 +59,15 @@ int main(int argc, char* argv[]) {
             Qt::QueuedConnection
         );
         engine.loadFromModule("Caronte.UI", "Main");
+
+        // Asegurar ventana visible en primer plano incluso si se lanza desde un proceso sin consola (RUI-01)
+        for (QObject* obj : engine.rootObjects()) {
+            if (auto* w = qobject_cast<QWindow*>(obj)) {
+                w->showNormal();
+                w->raise();
+                w->requestActivate();
+            }
+        }
 
         return app.exec();
     } catch (const std::exception& ex) {
