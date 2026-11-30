@@ -153,26 +153,15 @@ QString AppController::createAccount(
 QString AppController::updateAccount(
     const QString& id,
     const QString& name,
-    const QString& initialBalanceText,
     const QString& color,
     const QString& icon,
     const QString& notes
 ) {
     try {
-        Cents initial_cents = 0;
-        const QString trimmed_balance = initialBalanceText.trimmed();
-        if (!trimmed_balance.isEmpty()) {
-            const auto parsed = parse_eur_to_cents(trimmed_balance.toStdString());
-            if (!parsed.has_value()) {
-                return QStringLiteral("Saldo inicial inválido. Usa formato como 1500 o 1.250,50.");
-            }
-            initial_cents = *parsed;
-        }
-
+        // RF-02: el saldo inicial no se modifica al editar
         repo_.update_account({
             .id = id.toStdString(),
             .name = name.toStdString(),
-            .initial_balance_cents = initial_cents,
             .color = to_optional_std_string(color),
             .icon = to_optional_std_string(icon),
             .notes = to_optional_std_string(notes)

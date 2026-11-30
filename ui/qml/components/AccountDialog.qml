@@ -32,7 +32,7 @@ Dialog {
         editMode = true
         accountId = account.id
         nameField.text = account.name
-        balanceField.text = account.initialBalanceInput
+        balanceField.text = ""
         selectedColor = account.color
         selectedIcon = account.icon
         notesField.text = account.notes
@@ -47,7 +47,6 @@ Dialog {
             err = App.updateAccount(
                 accountId,
                 nameField.text,
-                balanceField.text,
                 selectedColor,
                 selectedIcon,
                 notesField.text
@@ -165,8 +164,9 @@ Dialog {
                     }
                 }
 
-                // 2. Saldo inicial (opcional, 0,00 EUR por defecto, RF-01 / RN-01)
+                // 2. Saldo inicial (solo al crear — RF-01; inmutable al editar — RF-02)
                 ColumnLayout {
+                    visible: !root.editMode
                     Layout.fillWidth: true
                     spacing: 4
 

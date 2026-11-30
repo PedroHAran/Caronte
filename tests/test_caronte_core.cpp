@@ -8,6 +8,7 @@
 #include "caronte/data/database.hpp"
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -166,6 +167,47 @@ TEST_CASE("RF-01, RN-01 y RF-09: Cuentas sin type, saldo inicial opcional y cate
     // 1500,00 - 45,50 + 15,50 - 10,00 = 1460,00 EUR
     REQUIRE(repo.get_account_balance(nomina.id) == 146000);
     REQUIRE(format_eur(repo.get_account_balance(nomina.id)) == "1.460,00 €");
+}
+
+TEST_CASE("RF-01 y RF-02: Icono por coincidencia de nombre, prioridad a iconos no usados y saldo inicial inmutable", "[cuentas][RF-01][RF-02]") {
+    auto db = create_initialized_db();
+    CaronteRepository repo(db);
+
+    // Coincidencia directa por nombre (insensible a mayusculas y tildes)
+    const auto ahorro = repo.create_account({.name = "Ahorro Casa", .initial_balance_cents = 50000});
+    const auto tarjeta = repo.create_account({.name = "Tarjeta Crédito"});
+    const auto efectivo = repo.create_account({.name = "Efectivo"});
+    const auto nomina = repo.create_account({.name = "Nómina"});
+
+    REQUIRE(ahorro.icon == "piggy-bank");
+    REQUIRE(tarjeta.icon == "credit-card");
+    REQUIRE(efectivo.icon == "wallet");
+    REQUIRE(nomina.icon == "briefcase");
+
+    // Crear 4 cuentas mas con nombres genericos -> deben rellenar los 4 iconos restantes sin repetir ninguno
+    std::set<std::string> all_icons{*ahorro.icon, *tarjeta.icon, *efectivo.icon, *nomina.icon};
+    for (int i = 1; i <= 4; ++i) {
+        const auto acc = repo.create_account({.name = "Cuenta " + std::to_string(i)});
+        REQUIRE(acc.icon.has_value());
+        all_icons.insert(*acc.icon);
+    }
+    REQUIRE(all_icons.size() == 8); // Los 8 iconos del catalogo usados antes de repetir
+
+    // RF-02: editar permite cambiar nombre, color, icono (incluso repitiendo icono) y notas,
+    // manteniendo INMUTABLE el saldo inicial (500,00 EUR)
+    const auto edited = repo.update_account({
+        .id = ahorro.id,
+        .name = "Ahorro Principal",
+        .color = "#059669",
+        .icon = "wallet", // Repetido con Efectivo: permitido al editar
+        .notes = "Fondo de reserva"
+    });
+    REQUIRE(edited.name == "Ahorro Principal");
+    REQUIRE(edited.icon == "wallet");
+    REQUIRE(edited.color == "#059669");
+    REQUIRE(edited.notes == "Fondo de reserva");
+    REQUIRE(edited.initial_balance_cents == 50000);
+    REQUIRE(repo.get_account_balance(ahorro.id) == 50000);
 }
 
 TEST_CASE("RN-02 y RF-10: Traspasos (con categoria opcional) cuentan por cuenta pero NO en global", "[traspasos][RN-02][RF-10]") {

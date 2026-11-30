@@ -23,10 +23,10 @@ struct CreateAccountInput {
     std::optional<std::string> notes = std::nullopt;          // Opcional configurable
 };
 
+// RF-02: el saldo inicial fijado al crear la cuenta es inmutable y no forma parte de UpdateAccountInput.
 struct UpdateAccountInput {
     std::string id;
     std::string name;
-    Cents initial_balance_cents = 0;
     std::optional<std::string> color = std::nullopt;
     std::optional<std::string> icon = std::nullopt;
     std::optional<std::string> notes = std::nullopt;

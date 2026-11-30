@@ -65,7 +65,6 @@ public:
     Q_INVOKABLE QString updateAccount(
         const QString& id,
         const QString& name,
-        const QString& initialBalanceText,
         const QString& color,
         const QString& icon,
         const QString& notes
