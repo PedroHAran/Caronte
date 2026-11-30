@@ -1,0 +1,2 @@
+// Recurso nativo de Windows: incrusta el icono de Caronte en Caronte.exe (RUI-01)
+IDI_ICON1 ICON DISCARDABLE "caronte.ico"

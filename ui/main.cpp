@@ -5,6 +5,7 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQuickStyle>
 #include <QStandardPaths>
@@ -18,6 +19,8 @@ int main(int argc, char* argv[]) {
     app.setOrganizationName(QStringLiteral("Caronte"));
     app.setApplicationName(QStringLiteral("Caronte"));
     app.setApplicationVersion(QStringLiteral("0.1.0"));
+    // Icono nativo de ventana y barra de tareas en Windows (RUI-01)
+    app.setWindowIcon(QIcon(QStringLiteral(":/icons/caronte.png")));
 
     // Estilo Basic para controlar al 100 % la estetica de modo claro y modo oscuro (RUI-02)
     QQuickStyle::setStyle(QStringLiteral("Basic"));
