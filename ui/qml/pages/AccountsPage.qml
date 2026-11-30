@@ -4,7 +4,7 @@ import QtQuick.Layouts
 import Caronte.UI 1.0
 import "../components"
 
-// Vista de gestion de cuentas (RF-01, RF-02, RF-03, RF-04, RN-01, RN-04).
+// Vista de gestion de cuentas (RF-01, RF-02, RF-03, RF-04, RN-01, RN-04, RUI-01, RUI-04).
 Item {
     id: root
     required property var theme
@@ -12,6 +12,64 @@ Item {
     property string pendingArchiveId: ""
     property bool pendingArchiveTarget: true
     property string actionError: ""
+
+    // Interruptor compacto tipo pildora (sustituye al checkbox grande por defecto)
+    component CompactToggle: Button {
+        id: toggleBtn
+        checkable: true
+        padding: 0
+
+        background: Rectangle {
+            color: toggleBtn.checked
+                ? theme.accentSoftBg
+                : (toggleBtn.hovered ? theme.surfaceHover : "transparent")
+            border.color: toggleBtn.checked ? theme.accent : theme.borderStrong
+            border.width: 1
+            radius: 16
+        }
+
+        contentItem: RowLayout {
+            spacing: 8
+            anchors.margins: 0
+
+            // Margen izquierdo interno
+            Item { width: 4; height: 1 }
+
+            // Mini-switch deslizante (28x16 px)
+            Rectangle {
+                width: 28
+                height: 16
+                radius: 8
+                color: toggleBtn.checked ? theme.accent : theme.borderStrong
+
+                Behavior on color { ColorAnimation { duration: 120 } }
+
+                Rectangle {
+                    width: 12
+                    height: 12
+                    radius: 6
+                    y: 2
+                    x: toggleBtn.checked ? 14 : 2
+                    color: "#FFFFFF"
+
+                    Behavior on x { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                }
+            }
+
+            Label {
+                text: toggleBtn.text
+                color: toggleBtn.checked ? theme.accent : theme.textSecondary
+                font.pixelSize: 12
+                font.bold: toggleBtn.checked
+                verticalAlignment: Text.AlignVCenter
+                topPadding: 6
+                bottomPadding: 6
+            }
+
+            // Margen derecho interno
+            Item { width: 6; height: 1 }
+        }
+    }
 
     AccountDialog {
         id: accountDialog
@@ -26,8 +84,13 @@ Item {
         }
     }
 
+    // Area principal con scroll por encima de la barra inferior fija
     Flickable {
-        anchors.fill: parent
+        id: accountsScroll
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: bottomBar.top
         clip: true
         contentWidth: width
         contentHeight: pageCol.implicitHeight + 40
@@ -43,29 +106,17 @@ Item {
             anchors.margins: 24
             spacing: 18
 
-            // Cabecera y acciones principales
-            Flow {
+            // Cabecera minimalista: solo titulo "Cuentas" y boton "+ Nueva cuenta"
+            RowLayout {
                 Layout.fillWidth: true
                 spacing: 12
 
-                ColumnLayout {
-                    spacing: 2
-                    width: Math.max(240, pageCol.width - 190)
-
-                    Label {
-                        text: "Cuentas"
-                        color: theme.textPrimary
-                        font.pixelSize: 24
-                        font.bold: true
-                    }
-
-                    Label {
-                        text: "Crea, edita o archiva tus cuentas sin perder nunca el historial."
-                        color: theme.textSecondary
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
-                    }
+                Label {
+                    text: "Cuentas"
+                    color: theme.textPrimary
+                    font.pixelSize: 24
+                    font.bold: true
+                    Layout.fillWidth: true
                 }
 
                 Button {
@@ -82,77 +133,8 @@ Item {
                         font.bold: true
                         leftPadding: 16
                         rightPadding: 16
-                        topPadding: 10
-                        bottomPadding: 10
-                    }
-                }
-            }
-
-            // Controles de visualizacion: Patrimonio total opcional (RF-04/RF-19) y Cuentas archivadas (RF-03)
-            Flow {
-                Layout.fillWidth: true
-                spacing: 18
-
-                CheckBox {
-                    text: "Mostrar patrimonio total"
-                    checked: App.showNetWorth
-                    onToggled: App.showNetWorth = checked
-                    contentItem: Label {
-                        text: parent.text
-                        color: theme.textPrimary
-                        font.pixelSize: 13
-                        leftPadding: parent.indicator.width + parent.spacing
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-
-                CheckBox {
-                    text: "Mostrar cuentas archivadas"
-                    checked: App.showArchivedAccounts
-                    onToggled: App.showArchivedAccounts = checked
-                    contentItem: Label {
-                        text: parent.text
-                        color: theme.textPrimary
-                        font.pixelSize: 13
-                        leftPadding: parent.indicator.width + parent.spacing
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
-            }
-
-            // Tarjeta de Patrimonio Total (oculta por defecto; solo suma cuentas activas — RF-04, RN-04, RF-19)
-            Rectangle {
-                visible: App.showNetWorth
-                Layout.fillWidth: true
-                implicitHeight: netWorthRow.implicitHeight + 28
-                color: theme.accentSoftBg
-                border.color: theme.accent
-                border.width: 1
-                radius: theme.radiusMd
-
-                RowLayout {
-                    id: netWorthRow
-                    anchors.fill: parent
-                    anchors.margins: 14
-                    spacing: 12
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Label {
-                            text: "Patrimonio total (solo cuentas activas)"
-                            color: theme.textSecondary
-                            font.pixelSize: 12
-                            font.bold: true
-                        }
-
-                        Label {
-                            text: App.activeNetWorthText
-                            color: theme.textPrimary
-                            font.pixelSize: 26
-                            font.bold: true
-                        }
+                        topPadding: 9
+                        bottomPadding: 9
                     }
                 }
             }
@@ -203,19 +185,10 @@ Item {
                         Layout.fillWidth: true
                     }
 
-                    Label {
-                        text: "Crea tu primera cuenta (por ejemplo Nómina o Ahorro) para empezar a llevar el control de tu dinero."
-                        color: theme.textSecondary
-                        font.pixelSize: 13
-                        wrapMode: Text.WordWrap
-                        horizontalAlignment: Text.AlignHCenter
-                        Layout.fillWidth: true
-                    }
-
                     Button {
                         text: "Crear mi primera cuenta"
                         Layout.alignment: Qt.AlignHCenter
-                        Layout.topMargin: 6
+                        Layout.topMargin: 4
                         onClicked: accountDialog.openCreate()
                         background: Rectangle {
                             color: parent.hovered ? theme.accentHover : theme.accent
@@ -255,7 +228,7 @@ Item {
                         radius: theme.radiusMd
                         opacity: modelData.isArchived ? 0.72 : 1.0
 
-                        // Franja de color configurable de la cuenta (RF-01)
+                        // Franja de color configurable de la cuenta (RF-01, RF-02)
                         Rectangle {
                             anchors.left: parent.left
                             anchors.top: parent.top
@@ -404,6 +377,76 @@ Item {
                                 Item { Layout.fillWidth: true }
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Barra inferior fija: opciones de Patrimonio total (RF-04, RF-19) y Cuentas archivadas (RF-03, RN-04)
+    Rectangle {
+        id: bottomBar
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        implicitHeight: bottomFlow.implicitHeight + 22
+        color: theme.sidebarBg
+
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 1
+            color: theme.border
+        }
+
+        Flow {
+            id: bottomFlow
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: 20
+            anchors.rightMargin: 20
+            spacing: 12
+
+            CompactToggle {
+                text: "Mostrar patrimonio total"
+                checked: App.showNetWorth
+                onToggled: App.showNetWorth = checked
+            }
+
+            CompactToggle {
+                text: "Mostrar cuentas archivadas"
+                checked: App.showArchivedAccounts
+                onToggled: App.showArchivedAccounts = checked
+            }
+
+            // Valor del patrimonio total (solo cuentas activas) integrado en la propia barra inferior al activarse
+            Rectangle {
+                visible: App.showNetWorth
+                implicitWidth: netWorthInline.implicitWidth + 20
+                implicitHeight: netWorthInline.implicitHeight + 8
+                color: theme.accentSoftBg
+                border.color: theme.accent
+                border.width: 1
+                radius: 16
+
+                RowLayout {
+                    id: netWorthInline
+                    anchors.centerIn: parent
+                    spacing: 6
+
+                    Label {
+                        text: "Patrimonio total:"
+                        color: theme.textSecondary
+                        font.pixelSize: 12
+                    }
+
+                    Label {
+                        text: App.activeNetWorthText
+                        color: theme.textPrimary
+                        font.pixelSize: 13
+                        font.bold: true
                     }
                 }
             }
