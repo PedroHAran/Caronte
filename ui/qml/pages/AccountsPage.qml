@@ -238,112 +238,122 @@ Item {
                             color: modelData.color
                         }
 
-                        ColumnLayout {
+                        RowLayout {
                             id: cardCol
                             anchors.fill: parent
                             anchors.leftMargin: 18
-                            anchors.rightMargin: 16
+                            anchors.rightMargin: 14
                             anchors.topMargin: 14
                             anchors.bottomMargin: 14
-                            spacing: 10
+                            spacing: 12
 
-                            RowLayout {
+                            // Columna izquierda: icono, nombre, notas y saldo
+                            ColumnLayout {
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                                 spacing: 10
 
-                                Rectangle {
-                                    width: 36
-                                    height: 36
-                                    radius: 10
-                                    color: modelData.color
-                                    opacity: 0.18
-
-                                    Label {
-                                        anchors.centerIn: parent
-                                        text: App.accountIconLabel(modelData.icon)
-                                        font.pixelSize: 18
-                                    }
-                                }
-
-                                ColumnLayout {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    spacing: 2
+                                    spacing: 10
 
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 6
+                                    Rectangle {
+                                        width: 36
+                                        height: 36
+                                        radius: 10
+                                        color: modelData.color
+                                        opacity: 0.18
 
                                         Label {
-                                            text: modelData.name
-                                            color: theme.textPrimary
-                                            font.pixelSize: 16
-                                            font.bold: true
+                                            anchors.centerIn: parent
+                                            text: App.accountIconLabel(modelData.icon)
+                                            font.pixelSize: 18
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            Label {
+                                                text: modelData.name
+                                                color: theme.textPrimary
+                                                font.pixelSize: 16
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+
+                                            Rectangle {
+                                                visible: modelData.isArchived
+                                                color: theme.badgeBg
+                                                radius: 4
+                                                implicitWidth: archLbl.implicitWidth + 10
+                                                implicitHeight: archLbl.implicitHeight + 4
+
+                                                Label {
+                                                    id: archLbl
+                                                    anchors.centerIn: parent
+                                                    text: "Archivada"
+                                                    color: theme.textSecondary
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                }
+                                            }
+                                        }
+
+                                        Label {
+                                            visible: modelData.notes !== ""
+                                            text: modelData.notes
+                                            color: theme.textSecondary
+                                            font.pixelSize: 12
                                             elide: Text.ElideRight
                                             Layout.fillWidth: true
                                         }
-
-                                        Rectangle {
-                                            visible: modelData.isArchived
-                                            color: theme.badgeBg
-                                            radius: 4
-                                            implicitWidth: archLbl.implicitWidth + 10
-                                            implicitHeight: archLbl.implicitHeight + 4
-
-                                            Label {
-                                                id: archLbl
-                                                anchors.centerIn: parent
-                                                text: "Archivada"
-                                                color: theme.textSecondary
-                                                font.pixelSize: 11
-                                                font.bold: true
-                                            }
-                                        }
                                     }
+                                }
 
-                                    Label {
-                                        visible: modelData.notes !== ""
-                                        text: modelData.notes
-                                        color: theme.textSecondary
-                                        font.pixelSize: 12
-                                        elide: Text.ElideRight
-                                        Layout.fillWidth: true
-                                    }
+                                Label {
+                                    text: modelData.balanceText
+                                    color: modelData.balanceCents < 0 ? theme.danger : theme.textPrimary
+                                    font.pixelSize: 22
+                                    font.bold: true
                                 }
                             }
 
-                            Label {
-                                text: modelData.balanceText
-                                color: modelData.balanceCents < 0 ? theme.danger : theme.textPrimary
-                                font.pixelSize: 22
-                                font.bold: true
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
+                            // Columna derecha: acciones apiladas verticalmente al fondo derecho sin molestar
+                            ColumnLayout {
+                                Layout.alignment: Qt.AlignVCenter | Qt.AlignRight
+                                spacing: 6
 
                                 Button {
                                     text: "Editar"
+                                    Layout.preferredWidth: 96
                                     onClicked: accountDialog.openEdit(modelData)
                                     background: Rectangle {
                                         color: parent.hovered ? theme.surfaceHover : "transparent"
-                                        border.color: theme.borderStrong
+                                        border.color: theme.border
                                         border.width: 1
                                         radius: theme.radiusSm
                                     }
                                     contentItem: Label {
                                         text: parent.text
-                                        color: theme.textPrimary
+                                        color: theme.textSecondary
                                         font.pixelSize: 12
-                                        leftPadding: 12
-                                        rightPadding: 12
-                                        topPadding: 6
-                                        bottomPadding: 6
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        topPadding: 5
+                                        bottomPadding: 5
                                     }
                                 }
 
                                 Button {
                                     text: modelData.isArchived ? "Desarchivar" : "Archivar"
+                                    Layout.preferredWidth: 96
                                     onClicked: {
                                         root.pendingArchiveId = modelData.id
                                         root.pendingArchiveTarget = !modelData.isArchived
@@ -359,22 +369,20 @@ Item {
                                     }
                                     background: Rectangle {
                                         color: parent.hovered ? theme.surfaceHover : "transparent"
-                                        border.color: theme.borderStrong
+                                        border.color: theme.border
                                         border.width: 1
                                         radius: theme.radiusSm
                                     }
                                     contentItem: Label {
                                         text: parent.text
-                                        color: modelData.isArchived ? theme.accent : theme.textSecondary
+                                        color: modelData.isArchived ? theme.accent : theme.textMuted
                                         font.pixelSize: 12
-                                        leftPadding: 12
-                                        rightPadding: 12
-                                        topPadding: 6
-                                        bottomPadding: 6
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                        topPadding: 5
+                                        bottomPadding: 5
                                     }
                                 }
-
-                                Item { Layout.fillWidth: true }
                             }
                         }
                     }
