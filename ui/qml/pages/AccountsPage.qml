@@ -410,15 +410,15 @@ Item {
             spacing: 12
 
             CompactToggle {
-                text: "Mostrar patrimonio total"
-                checked: App.showNetWorth
-                onToggled: App.showNetWorth = checked
-            }
-
-            CompactToggle {
                 text: "Mostrar cuentas archivadas"
                 checked: App.showArchivedAccounts
                 onToggled: App.showArchivedAccounts = checked
+            }
+
+            CompactToggle {
+                text: "Mostrar patrimonio total"
+                checked: App.showNetWorth
+                onToggled: App.showNetWorth = checked
             }
 
             // Valor del patrimonio total (solo cuentas activas) integrado en la propia barra inferior al activarse
