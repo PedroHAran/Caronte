@@ -9,6 +9,19 @@ qt_add_executable(Caronte WIN32
     bridge/AppController.cpp
 )
 
+# Icono nativo incrustado en el ejecutable de Windows (RUI-01)
+if(WIN32)
+    target_sources(Caronte PRIVATE resources/caronte.rc)
+endif()
+
+# Recurso Qt con el icono de la aplicacion para ventana y barra de tareas (RUI-01)
+qt_add_resources(Caronte "caronte_icons"
+    PREFIX "/icons"
+    BASE "resources"
+    FILES
+        resources/caronte.png
+)
+
 qt_add_qml_module(Caronte
     URI Caronte.UI
     VERSION 1.0
